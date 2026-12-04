@@ -19,10 +19,10 @@ flowchart LR
 ```
 
 **Bundled components in `vxsure-appliance`**:
-- `vxsure` Ã¢â‚¬â€ Core SWG proxy engine and WebUI
-- `vxsure-bind9` & `vxsure-rbldnsd` Ã¢â‚¬â€ Local DNS caching and DNSBL/RBL integration
-- `vxsure-monit` Ã¢â‚¬â€ Service health supervision
-- `vxsure-msktutil` Ã¢â‚¬â€ Kerberos/Active Directory keytab helper
+- `vxsure` - Core SWG proxy engine and WebUI
+- `vxsure-bind9` & `vxsure-rbldnsd` - Local DNS caching and DNSBL/RBL integration
+- `vxsure-monit` - Service health supervision
+- `vxsure-msktutil` - Kerberos/Active Directory keytab helper
 - `clamav-daemon`, `keepalived`, `network-manager`, and operational utilities (`curl`, `jq`, `htop`, `ethtool`, `sqlite3`, etc.)
 - System tuning: file descriptor limits (`/etc/security/limits.d/99-vxsure.conf`) and `en_US.UTF-8` locale.
 
@@ -42,7 +42,7 @@ flowchart LR
 
 ## 3. Quick Start: Installing via APT
 
-### Step 1 Ã¢â‚¬â€ Configure the VxSure APT Repository
+### Step 1 - Configure the VxSure APT Repository
 
 Run the official bootstrap script ([`vxsure.apt.sh`](https://downloads.vxsure.com/vxsure.apt.sh)):
 
@@ -92,7 +92,7 @@ sudo apt-get update
 
 </details>
 
-### Step 2 Ã¢â‚¬â€ Choose a Release Channel & Install
+### Step 2 - Choose a Release Channel & Install
 
 | Channel | Suite (`Codename`) | APT Pin | Recommended For | Install Command |
 | :--- | :--- | :---: | :--- | :--- |
