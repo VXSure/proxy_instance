@@ -1,0 +1,46 @@
+allow-new-zones yes;
+max-cache-ttl 300;
+max-ncache-ttl 300;
+
+auth-nxdomain no;    # conform to RFC1035
+dnssec-validation no;
+recursion yes;
+
+max-cache-size unlimited;
+
+/*
+    clients-per-query / max-clients-per-query are set by default to 10 and 100, respectively. 
+	They limit the total number of outstanding clients (requests) for any single query. 
+	In the worst case, there can be 100 outstanding requests.
+
+    recursive-clients is configured by default to 1000. 
+	This limits the total number of outstanding requests. 
+	After reaching 90% of this limit (i.e. 900 requests by default), 
+		the oldest requests are dropped and can no longer contribute 
+		to the effectiveness of this attack.
+
+    responses-per-second is a rate limit which can be configured to further mitigate this attack. 
+	It limits the number of UDP responses for a particular query per network segment.
+*/
+
+	listen-on-v6 { ::1; };
+//  listen-on { 127.0.0.1; };
+	listen-on { any; };
+
+clients-per-query 50000;
+max-clients-per-query 50000;
+tcp-clients 50000;
+recursive-clients 50000;
+fetches-per-server 50000;
+rrset-order {
+	order cyclic;
+};
+
+rate-limit {
+	 responses-per-second 0;
+};
+
+
+// forwarders {
+//      0.0.0.0;
+// };

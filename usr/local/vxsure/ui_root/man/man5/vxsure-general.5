@@ -1,0 +1,212 @@
+.TH vxsure-GENERAL 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-general \- System configuration proxy identity and connection tuning
+.SH DESCRIPTION
+.B System configuration
+sets vxsure's global proxy identity and connection behavior \- the
+proxy hostname, the outbound connection pool, debug headers, and
+whether category information from a referring page is merged into
+dependency requests (Dynamic Categorization). These global values apply
+to every connection.
+.PP
+Alongside the global values, a
+.B Compression and buffering policies
+list tunes per-connection behavior \- timeouts, buffer sizes, allowed
+CONNECT ports, and compression/streaming choices. Entries are checked
+top to bottom, and the first entry whose Profiles field matches wins
+for that connection; every timing, buffering, and compression value for
+that connection comes from that one entry.
+.SH HOW IT WORKS
+.TP
+.B Global values apply unconditionally
+Proxy hostname, Connection pool size, Connection pool timeout, Send
+Debugging Headers To, and Dynamic Categorization are not matched
+against anything \- they apply to all traffic. Changes to Connection
+pool size or Connection pool timeout take effect immediately.
+.TP
+.B Walking the policy list
+For each connection, the Compression and buffering policies list is
+walked top to bottom. A blank Profiles field matches every connection;
+a listed Access Profile applies the entry only when the connection
+carries it; a profile written with a leading \fI!\fR applies the entry
+only when the connection does not carry it.
+.TP
+.B First match wins
+The walk stops at the first matching entry, which supplies every one of
+its fields for this connection. No entry below it is ever consulted.
+Put more specific entries above broader ones.
+.TP
+.B No match \- built-in defaults
+If no entry matches, every attribute falls back to its built-in
+default, including CONNECT port control.
+.TP
+.B CONNECT port control
+HTTP CONNECT port control only happens when an entry matched: the
+destination port must appear in that entry's CONNECT ports list, or the
+attempt is blocked with a security-restriction page. \fBIf no entry
+matched at all, CONNECT is allowed to any port\fR \- there is nothing
+to enforce against.
+.TP
+.B Compress outgoing exception
+Compress outgoing is effectively always on for requests to vxsure's
+own Web interface, regardless of what the matched entry says \- only
+traffic to external origins is subject to the matched entry's setting.
+.TP
+.B Compress incoming
+Controls what vxsure tells the upstream origin it can accept: FALSE
+sends identity-only upstream; TRUE and AUTO both currently send the
+full accepted-encoding list upstream \- they behave identically today.
+.TP
+.B Buffer Chunked Responses
+Controls whether a chunked-transfer response body may be fully buffered
+for inspection: NEVER streams through without buffering; ENCODED
+buffers only when Content-Encoding is identity; ALWAYS allows buffering
+regardless of encoding.
+.SH WHAT IT DOES AND DOES NOT DO
+Does: sets the proxy's own identity and connection-pool sizing;
+controls whether diagnostic headers are exposed to client, origin,
+both, or neither; controls whether a referring page's custom categories
+merge onto its dependency requests; sets, per matching connection,
+timeouts, buffer sizes, permitted CONNECT ports, and
+compression/buffering behavior.
+.PP
+Does not: decide whether a connection is allowed onto vxsure \- that
+is Access restrictions; inspect or filter request or response content;
+apply more than one Compression and buffering policies entry to the
+same connection \- it is strictly first-match, not cumulative.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Proxy hostname
+Identifies this instance to peer vxsure instances and in Kerberos
+keytab setup. Falls back to the system hostname when blank.
+.TP
+.B Connection pool size
+Maximum outbound connections vxsure keeps ready for reuse. When the
+pool is full, the oldest pooled connection is dropped to make room.
+.TP
+.B Connection pool timeout
+Seconds an idle pooled connection may sit before removal. The idle
+clock resets every time the connection is reused.
+.TP
+.B Send Debugging Headers To
+NONE, CLIENT, SERVER, or BOTH. Selects who receives diagnostic
+\fIX-vxsure-*\fR headers.
+.TP
+.B Dynamic Categorization
+When on, categories assigned to a referring page (through a Custom
+Category) are also applied to that page's own dependency requests, so a
+permitted page renders fully instead of showing broken pieces. When
+off, only the exact requested URL's categories are considered.
+.SS Compression and buffering policies (entry fields)
+.TP
+.B Enabled
+Disabled entries are skipped entirely during the top-to-bottom walk.
+.TP
+.B Comment
+Administrator note; not evaluated.
+.TP
+.B Profiles
+Limits this entry to connections carrying (or, with \fI!\fR, not
+carrying) the listed Access Profiles. Blank matches every connection.
+.TP
+.B Connection timeout
+Seconds allowed for the outbound connection to the origin server and
+its I/O before timing out.
+.TP
+.B Header timeout
+Seconds allowed for the client to finish sending its request headers.
+.TP
+.B Keepalive timeout
+Seconds an idle client connection is kept open for reuse.
+.TP
+.B Maximum download buffer size
+Largest response body vxsure will fully buffer for inspection (only
+applies when Content-Length is known and the body isn't chunked).
+Larger bodies stream through without full buffering.
+.TP
+.B Maximum upload buffer size
+Largest client upload vxsure will buffer for inspection; larger
+uploads pass through unbuffered.
+.TP
+.B Buffer wait time
+Seconds between re-sending the "downloading" holding page while a large
+response is still being buffered.
+.TP
+.B CONNECT ports
+Ports allowed for HTTP CONNECT when this entry matches. For example:
+\fI443,563\fR. The tunneled payload itself cannot be filtered by
+vxsure, so this is the main control point for CONNECT traffic.
+.TP
+.B Always compress mimetype
+Comma-separated regular expressions matched (as an OR) against the
+response's Content-Type. When Compress outgoing is on and the type
+matches, vxsure may buffer the response to gzip it for the client.
+.TP
+.B Compress outgoing
+Gzip-compress eligible responses toward the client, when the client
+accepts gzip and the origin didn't already compress the response.
+.TP
+.B Compress incoming
+FALSE, TRUE, or AUTO; controls the Accept-Encoding vxsure advertises
+upstream.
+.TP
+.B Buffer Chunked Responses
+NEVER, ENCODED, or ALWAYS.
+.TP
+.B Add X-Forwarded-For header
+When on, upstream requests include the client's address in
+\fIX-Forwarded-For\fR.
+.TP
+.B Add Via header
+When on, upstream requests include a \fIVia\fR header naming this
+proxy hop.
+.SS Connection pool (view)
+A read-only Web UI panel showing connections currently held open in the
+pool or awaiting reuse. Useful for confirming Connection pool size and
+Connection pool timeout are sized correctly under real load.
+.SH EXAMPLES
+.TP
+A catch-all entry placed first blocks a specific one
+Entry 1 \- Profiles blank, CONNECT ports \fI80,443,21,1025-65535\fR.
+Entry 2 \- Profiles \fItext-filter\fR, Maximum download buffer size
+\fI128M\fR. Every connection matches entry 1 first; entry 2 never
+applies. The fix is to move entry 2 above entry 1.
+.TP
+Restricting CONNECT to HTTPS only
+A single catch-all entry (Profiles blank) with CONNECT ports set to
+\fI443\fR. CONNECT to port 443 succeeds; CONNECT to any other port is
+blocked with a security-restriction page.
+.TP
+Larger buffer for a filtered profile
+Entry 1 \- Profiles \fItext-filter\fR, Maximum download buffer size
+\fI128M\fR, placed above Entry 2 \- Profiles blank, Maximum download
+buffer size 0. Connections carrying \fItext-filter\fR can be buffered
+up to 128M for inspection; everyone else streams through unbuffered.
+.TP
+No matching entry leaves CONNECT unrestricted
+Every entry is either disabled or scoped by Profiles to traffic that
+excludes a given connection. For that connection, no entry ever
+matches, so CONNECT is allowed to any destination port. If CONNECT
+should be restricted for all traffic, keep an always-matching entry
+(blank Profiles) as the last entry with the CONNECT ports to enforce.
+.SH VERIFICATION
+.IP \(bu 2
+Confirm entry order in the Compression and buffering policies list
+before relying on it \- first match wins.
+.IP \(bu 2
+Test HTTP CONNECT to an allowed and a disallowed port from a client
+that matches the intended entry.
+.IP \(bu 2
+Set Send Debugging Headers To to CLIENT on a test profile only, and
+inspect the \fIX-vxsure-*\fR response headers to confirm which entry
+applied.
+.IP \(bu 2
+Open the Connection pool view under System configuration while under
+load to confirm sizing.
+.SH SEE ALSO
+.BR vxsure-access (5),
+.BR vxsure-profiles (5),
+.BR vxsure-debug-headers (7),
+.BR vxsure-network (5),
+.BR vxsure (7)

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Cache settings</title>
+	<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+	<nav class="top"><a href="index.html">Documentation</a> · <a href="forward.html">Proxy chain</a></nav>
+	<h1>Cache settings</h1>
+	<p>The <strong>Cache</strong> section (<code>vxsure-cache(5)</code>) controls in-memory HTTP caching, refresh policy, and ICP parameters for forwarding.</p>
+
+	<h2>Core mechanics</h2>
+
+	<h3>Refresh — first match wins</h3>
+	<p>Walk Refresh entries top-down; the first enabled entry whose Profiles match the connection sets the minimum age, maximum age, revalidate age, and Cachable flag for the new object, then stops. If the winning entry's Cachable is off, the new object is marked invalid on arrival — it is not served as a cache hit later, unless a size-related override elsewhere causes it to be cached anyway.</p>
+
+	<h3>Disk store currently inactive</h3>
+	<p>Store entries can be defined, but every newly cached object is kept in memory only — the disk path, quota, and integrity-check settings on a Store entry have no effect on new writes regardless of what's configured. This section documents Store fields for completeness; administrators should not expect disk persistence from them today.</p>
+
+	<h3>Violate RFC</h3>
+	<p>An object whose response was marked <code>no-cache</code> or <code>no-store</code> is written to cache but flagged from that header. When <strong>Violate RFC</strong> is off, such an object is never served from cache — every request for it goes back to the origin. When on, it may be served from cache.</p>
+
+	<figure class="flowchart">
+		<figcaption>Cache read path</figcaption>
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" class="flowchart" role="img" aria-label="Cache open flow">
+			<rect class="box" x="120" y="8" width="240" height="36" rx="4"/>
+			<text x="240" y="30" text-anchor="middle">Read from cache</text>
+			<line class="arrow" x1="240" y1="44" x2="240" y2="58"/>
+			<rect class="box" x="80" y="58" width="320" height="36" rx="4"/>
+			<text x="240" y="80" text-anchor="middle">Enabled and not marked invalid?</text>
+			<line class="arrow" x1="240" y1="94" x2="240" y2="108"/>
+			<rect class="boxWarn" x="60" y="108" width="360" height="44" rx="4"/>
+			<text x="240" y="126" text-anchor="middle">Violate RFC off and flagged no-cache/no-store?</text>
+			<text x="240" y="142" text-anchor="middle">→ not served, refetch from origin</text>
+			<line class="arrow" x1="240" y1="152" x2="240" y2="166"/>
+			<rect class="boxOk" x="90" y="166" width="300" height="36" rx="4"/>
+			<text x="240" y="188" text-anchor="middle">Serve from memory map</text>
+		</svg>
+	</figure>
+
+	<h2>Examples</h2>
+	<div class="example">
+		<h3>Uncachable profile ahead of a general rule</h3>
+		<p><strong>Config:</strong> Refresh entry 1 — Profiles <code>uncachable</code>, Cachable off; entry 2 — Profiles blank, Cachable on.</p>
+		<p><strong>Result:</strong> connections carrying the <code>uncachable</code> profile get new objects marked invalid on arrival — nothing from those connections is served as a cache hit. Every other connection falls through to entry 2's age settings.</p>
+	</div>
+	<div class="example">
+		<h3>Violate RFC off</h3>
+		<p><strong>Config:</strong> Violate RFC off; the origin sent <code>Cache-Control: no-store</code> on a response that was nonetheless written to cache during the fetch.</p>
+		<p><strong>Result:</strong> on a second client request for the same URL, vxsure finds the object flagged from that header, refuses to serve it, and re-fetches from the origin — a cache miss even though an entry technically exists.</p>
+	</div>
+	<div class="example">
+		<h3>Store entry configured, but writes stay memory-only</h3>
+		<p><strong>Config:</strong> a Store entry Enabled with a path and quota; global caching Enabled.</p>
+		<p><strong>Result:</strong> objects continue to be cached in memory only — the configured disk path and quota have no effect on new writes, because disk caching is currently disabled in this build.</p>
+	</div>
+
+	<h2>How to verify</h2>
+	<ol>
+		<li>Request the same URL twice from a client behind vxsure; the second request should show a cache hit in the logging, provided a matching Refresh entry allows caching.</li>
+		<li>Use <strong>Manage cached objects</strong> to search for the URL and confirm it is present, its size, and whether it's held in memory.</li>
+		<li>Toggle <strong>Violate RFC</strong> and re-test against an origin response that sends <code>Cache-Control: no-store</code>, to see the behavior change directly.</li>
+		<li>If an object you expect to be cached never shows up as a hit, check the Refresh entries top to bottom for the first one matching that connection's profiles — a broader entry positioned above the one you intended can be winning instead.</li>
+	</ol>
+
+</body>
+</html>

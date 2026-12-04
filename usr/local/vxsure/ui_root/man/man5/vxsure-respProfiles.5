@@ -1,0 +1,184 @@
+.TH vxsure-RESPPROFILES 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-respProfiles \- Response Types response labeling
+.SH DESCRIPTION
+.B Response Types
+labels each response with values describing what the destination server
+actually sent back \(em based on the response's Content-Type header, the
+file extension in the request URL, response size, whether it is chunked,
+and the raw response headers. Like Request Types, it does not block
+anything on its own; it only produces labels for other sections, most
+importantly Access Profiles, to match on.
+.PP
+This is the only section that can answer whether a response is actually an
+executable, an archive, an image, and so on \(em Request Types, which only
+ever sees the outbound request, cannot determine that, because the true
+nature of a response is only knowable once the destination has replied. A
+security administrator who wants to block downloads by actual file type,
+not by what the URL merely suggests, depends on Response Types to
+establish that label before Access Profiles or a scanner acts on it.
+.PP
+Because a response only exists once the destination has replied, Response
+Types entries are tested twice for the same connection where relevant:
+once as soon as the response headers arrive, and again if the response
+body is buffered and a more specific type can be detected from the
+buffered content that the headers alone did not reveal.
+.SH HOW IT WORKS
+.IP "1." 3
+Response Types entries are tested top to bottom, every time this pass
+runs (once at response-header time, and again if a buffered body pass
+runs). Every enabled entry whose non-blank criteria all fit the response
+is applied \(em there is no first-match stop, the same cumulative model
+used by Request Types.
+.IP "2." 3
+For each entry, the gates are: an existing-label prerequisite (Response
+Types), whether the response is chunked (Transfer Encoding Chunk), minimum
+and maximum content size, MIME type (Content type), URL/attachment file
+extension (File Extension), and a raw-header pattern (Response header
+pattern). Every non-blank gate must fit, or the entry is skipped for that
+pass.
+.IP "3." 3
+.B Content type
+is tried against the response's actual Content-Type header first; if that
+does not match, it is retried against a body-detected type. A response
+with neither available skips an entry that has this gate set.
+.IP "4." 3
+.B File Extension
+is tried against the request URL's path (query string removed) first; if
+that does not match, it is retried against the response's attachment
+filename (from a Content-Disposition header), when present.
+.IP "5." 3
+The size gates are only meaningful when non-zero: a non-zero Minimum or
+Maximum skips the entry when either the buffered body size or the
+Content-Length header falls outside the stated range. Setting a size
+field to
+.I 0
+disables that test.
+.IP "6." 3
+Once an entry's gates all fit, its Added Response Types are applied, then
+its Removed Response Types \(em the same add-then-remove ordering used in
+Request Types and Access Profiles.
+.IP "7." 3
+Once Response Types has produced its final labels, Access Profiles (or
+any other consuming section) can act on them, including denying the
+response outright.
+.IP "8." 3
+A Response Types-driven DENY in Access Profiles blocks the download by
+exactly the same mechanism as a request-side DENY \(em the same HTTP 451
+block \(em not a weaker or partial block. This holds even in a
+buffered-response configuration where the full body may already have been
+pulled from the destination server: the block still prevents the client
+from receiving it, even though vxsure has already retrieved it from
+the origin.
+.SH SCHEMA FIELDS
+.SS Global field
+.TP
+.B Enabled
+Master switch for the section. Off: no Response Type labels are added or
+removed here.
+.SS Response Types entry
+.TP
+.B Enabled, Comment, Trace Entry
+Standard entry controls; Trace Entry logs each label this entry adds or
+removes.
+.TP
+.B Response Types
+Restricts this entry to responses already carrying a matching label from
+an earlier entry. Supports
+.I !
+negation; blank ignores this gate.
+.TP
+.B Content type
+A regular expression (commas act as alternation) tried against the
+response Content-Type header, then against a body-detected type. Set and
+neither available: skipped.
+.TP
+.B File Extension
+A regular expression (commas act as alternation) tried against the
+request URL path (query string removed), then against the attachment
+filename.
+.TP
+.B Transfer Encoding Chunk
+.B YES
+(applies only to a chunked response),
+.B NO
+(applies only to a non-chunked response), or
+.B ANY
+(chunking does not matter).
+.TP
+.B Minimum / Maximum Content Size
+In bytes;
+.I 0
+disables the respective test.
+.TP
+.B Response header pattern
+A regular expression against the raw response headers. Set and raw
+headers unavailable: skipped.
+.TP
+.B Added / Removed Response Types
+Labels applied when this entry matches; Removed runs after Added on the
+same entry.
+.SH EXAMPLES
+.TP
+Labeling executable downloads by file extension
+File Extension matching common executable and archive extensions, Added
+Response Types
+.I Executable Download .
+For example: a request whose URL path or attachment filename ends in an
+executable or archive extension picks up
+.I Executable Download ,
+regardless of what the Content-Type header claims \(em a scanning policy
+or Access Profiles entry can then require this label to trigger antivirus
+inspection or an outright block.
+.TP
+Blocking a real executable Access Profiles could not have caught on the
+request alone
+Response Types entry: Content type matching
+.I application/x\-msdownload
+(or similar), Added Response Types
+.I Executable Download .
+Access Profiles Secondary Policies entry: Response Types
+.I Executable Download ,
+Action
+.B DENY .
+For example: a URL with no telltale extension that nonetheless serves an
+executable body is caught once the response's real Content-Type is
+known \(em something Request Types could never have flagged from the
+request alone.
+.TP
+Tagging large downloads for a size-based policy
+Content type
+.I ^image/ ,
+Minimum Content Size set to roughly one megabyte, Added Response Types
+.I Large Image .
+For example: an ordinary small image on a page is not tagged, but a
+multi-megabyte image download is \(em letting a bandwidth or storage
+policy elsewhere match specifically on unusually large image responses.
+.SH VERIFICATION
+.IP \(bu 2
+Turn on
+.B Trace Entry
+on the entry you expect to match, then fetch a matching URL; native logs
+should show the label being added or removed.
+.IP \(bu 2
+Check
+.B Reports \(-> Detailed logs
+for the Response Types and download content type recorded against that
+request.
+.IP \(bu 2
+Confirm that an entry using Content type or Response header pattern has
+no effect at request time \(em it should only take effect once a response
+actually exists.
+.IP \(bu 2
+To confirm a Response Types DENY blocks as strongly as a request-side
+DENY, trigger one against a large download and verify the client's
+transfer is cut off with the HTTP 451 block page, even though vxsure
+may have already retrieved some or all of the body from the origin in a
+buffered configuration.
+.SH SEE ALSO
+.BR vxsure-profiles (5),
+.BR vxsure-reqProfiles (5),
+.BR vxsure-sqscan (5),
+.BR vxsure-clamav (5),
+.BR vxsure (7),
+.BR vxsure-logging (7)

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>vxsure Documentation</title>
+	<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+	<nav class="top"><a href="index.html">Documentation</a></nav>
+	<h1>vxsure Documentation</h1>
+
+	<h2>Overview</h2>
+	<h3>What is vxsure</h3>
+	<p>vxsure is a Secure Web Gateway: a proxy that every HTTP, HTTPS, and FTP request passes through on its way from a browser or application to the Internet, and every response passes back through before reaching the client. Because it sits directly in that path — rather than watching a copy of the traffic — it can identify who is asking, inspect what is actually being requested or returned, and allow, modify, or block the request before it completes.</p>
+
+	<h3>How it addresses Layer 7 (application-layer) threats</h3>
+	<p>Firewalls and routers mostly see addresses, ports, and packets — Layer 3/4. vxsure works one layer up, at the level of the actual HTTP/HTTPS/FTP conversation: the URL, the headers, the logged-in user, the file being uploaded or downloaded, and — when <a href="sslcert.html">HTTPS Inspection</a> is enabled — the decrypted content of an HTTPS session. That's what makes application-layer threats visible in the first place: malware hidden inside a download, a phishing page, sensitive data leaving in an upload, or a script quietly signing in as a different application than the one the user thinks they're running. The relevant real-time scanners are <a href="clamav.html">Clam antivirus</a>, <a href="sqscan.html">SqScan</a>, <a href="imgfilter.html">Image analyzer</a>, <a href="dlp.html">DLP</a>, <a href="icap.html">ICAP</a>, and <a href="keywords-filtering.html">Text analyzer</a>; <a href="applicationSignatures.html">Application Signatures</a> and <a href="dnsbl.html">DNS Blacklist</a> catch traffic by what's making the request or where it's headed, before content even needs to be inspected. See <a href="architecture.html">Architecture and request pipeline</a> for exactly where each of these sits in the flow of one request.</p>
+
+	<h3>Regulating usage to match your enterprise security strategy</h3>
+	<p>Most organizations don't want a single on/off switch — they want different rules for different people, times, and kinds of traffic. <a href="access.html">Access restrictions</a> decides <em>who</em> may use the proxy at all (by IP, network, or login — including via <a href="ldap.html">Integrate LDAP</a> for directory-based groups). <a href="profiles.html">Access Profiles</a> decides <em>what</em> they may reach, matched against categories, signatures, and the labels the scanners above attach. <a href="timeProfiles.html">Time Profiler</a> adds <em>when</em> a rule applies, and <a href="limits.html">Speed Limits</a> adds <em>how much</em> bandwidth or how many connections a role gets. <a href="templates.html">Templates</a> controls what a blocked user actually sees, and every decision is auditable afterward in <a href="logging.html">Logging and troubleshooting</a> — which user, which rule, which outcome.</p>
+
+	<div class="note">
+		<strong>New here?</strong> Open <a href="first-configuration.html">First configuration</a> — a short path from service check to a working Allow rule and your first content policy.
+		Two config layers: Web UI (policy, this documentation tree) and <a href="startup.html">startup.ini</a> (process tunables).
+		CLI: <code>man vxsure</code>, <code>man vxsure-access</code>, etc. (after package install).
+	</div>
+
+	<p>Topic pages (<a href="architecture.html">Architecture</a>, <a href="auth.html">Authentication</a>, <a href="feeds.html">Feeds</a>, <a href="logging.html">Logging</a>, <a href="integrations.html">Integrations</a>, …) explain behaviour that crosses several sections. Section pages below document exactly one Web UI configuration list each, grouped the way the Web UI itself groups them.</p>
+
+	<h2>Start here</h2>
+	<ul>
+		<li><a href="installation-and-setup.html">Installation and setup</a> — install the package and get the service running</li>
+		<li><a href="browser-configuration.html">Browser configuration</a> — point clients at vxsure, explicit proxy or transparent</li>
+		<li><a href="first-configuration.html">First configuration</a> — recommended for new administrators</li>
+		<li><a href="architecture.html">Architecture and request pipeline</a> — what happens to a request, start to finish</li>
+		<li><a href="daemon.html">Daemon, service, and files</a></li>
+		<li><a href="network.html">Network settings</a></li>
+		<li><a href="access.html">Access restrictions</a></li>
+		<li><a href="auth.html">Authentication</a></li>
+		<li><a href="profiles.html">Access Profiles</a></li>
+		<li><a href="logging.html">Logging and troubleshooting</a></li>
+	</ul>
+
+	<h2>Every Web UI section, by menu</h2>
+	<p>This follows the Web UI's own menu structure — the same groups and order you see when you log in — so a section here is always where you'd expect to click for it. <strong>Configure</strong>, <strong>Reports</strong>, and <strong>Support</strong> are the three top-level areas.</p>
+
+	<h3 id="configure">Configure</h3>
+	<p>The main area for vxsure's internet access policies: network, access, profiles, filters, and related controls. Start with Network settings and Access restrictions, then set up Access Profiles so the other sections have users and traffic to target.</p>
+
+	<h4>Application Setup</h4>
+	<p>Base setup tasks — most of this is set once during install, then revisited only when the network changes.</p>
+	<ul>
+		<li><a href="network.html">Network settings</a> — where vxsure listens</li>
+		<li><a href="access.html">Access restrictions</a> — who may connect, login, HTTP vs HTTPS rights</li>
+		<li><a href="general.html">System configuration</a> — timeouts, buffering, CONNECT ports, debug headers</li>
+		<li><a href="ldap.html">Integrate LDAP</a></li>
+		<li><a href="sslcert.html">HTTPS Inspection</a></li>
+		<li><a href="forward.html">Proxy chain</a> — upstream proxy or direct</li>
+		<li><a href="ftp.html">FTP browsing</a></li>
+		<li><a href="wccp.html">WCCP</a></li>
+		<li><a href="subscription.html">Subscription</a></li>
+		<li><a href="ssqore.html">SSqore</a> — cloud categorisation fallback</li>
+	</ul>
+
+	<h4>Accelerators</h4>
+	<p>Speed and resource use. Turn on Caching before relying on Prefetching, and tune cache size and refresh rules before enabling heavy prefetching.</p>
+	<ul>
+		<li><a href="cache.html">Caching</a></li>
+		<li><a href="prefetch.html">Prefetching</a></li>
+	</ul>
+
+	<h4>Real time content security</h4>
+	<p>Scanners and filters that check traffic for malware and unsafe content. Enable only the scanners you need — each one adds latency — and use Access restrictions Bypass carefully if a trusted role must skip one.</p>
+	<ul>
+		<li><a href="clamav.html">Clam antivirus</a></li>
+		<li><a href="sqscan.html">SqScan</a></li>
+		<li><a href="imgfilter.html">Image analyzer</a></li>
+		<li><a href="dlp.html">DLP</a></li>
+		<li><a href="icap.html">ICAP</a></li>
+		<li><a href="keywords-filtering.html">Text analyzer</a></li>
+		<li><a href="dnsbl.html">DNS Blacklist</a></li>
+		<li><a href="redirect.html">Redirect</a></li>
+		<li><a href="rewrite.html">Content modifier</a></li>
+	</ul>
+
+	<h4>Restriction Policies</h4>
+	<p>The sections that enforce what users may actually do. Create Access Profiles first, then apply Speed Limits and the filters below to those profiles.</p>
+	<ul>
+		<li><a href="profiles.html">Access Profiles</a></li>
+		<li><a href="limits.html">Speed Limits</a></li>
+		<li><a href="buitins.html">Suggested Profiles</a></li>
+	</ul>
+	<p style="margin-left: 1.5em;">Its own sub-group, <strong>Privacy control</strong> — tools that protect user privacy while browsing:</p>
+	<ul style="margin-left: 1.5em;">
+		<li><a href="cookies-filtering.html">Cookie filter</a></li>
+		<li><a href="header-filtering.html">Header filter</a></li>
+		<li><a href="elevated.html">Elevated Privacy</a></li>
+	</ul>
+
+	<h4>Custom Settings</h4>
+	<p>Reusable labels and helpers that other sections reference: signatures, templates, time windows, and request/response types.</p>
+	<ul>
+		<li><a href="timeProfiles.html">Time Profiler</a></li>
+		<li><a href="applicationSignatures.html">Application Signatures</a></li>
+		<li><a href="contentSignatures.html">Content Signatures</a></li>
+		<li><a href="reqProfiles.html">Request Types</a></li>
+		<li><a href="respProfiles.html">Response Types</a></li>
+		<li><a href="category-editor.html">Categorize Web-Sites</a></li>
+		<li><a href="external.html">External applications</a></li>
+		<li><a href="templates.html">Templates</a> — block/info pages served on DENY</li>
+	</ul>
+
+	<h3 id="reports">Reports</h3>
+	<p>Live status, logs, license information, and cache or connection state. Dashboard and Statistics for an overview; Native, Detailed, and Config logs for troubleshooting; Active Connections, Connection Pool, DNS Cache, Password Cache, and SSL Certs/Cache for live state; License/Users Info and Modules Status for subscription and module health.</p>
+	<ul>
+		<li><a href="logging.html">Logging and troubleshooting</a> — Native / Detailed / Config logs, log levels, worked examples</li>
+		<li><a href="tools.html">Tools and Reports</a> — Dashboard, Statistics, and the live-state views</li>
+	</ul>
+
+	<h3 id="support">Support</h3>
+	<p>Support and maintenance tools: license details and support packages, plus small utilities that other sections call on (encrypting a password for a policy field, uploading a custom block template).</p>
+	<ul>
+		<li><a href="tools.html">Tools and Reports</a> — password encryption, template upload, support tarball</li>
+	</ul>
+
+	<h2>Cross-cutting topics</h2>
+	<p>These explain behaviour that spans several of the sections above, rather than one configuration list.</p>
+	<ul>
+		<li><a href="installation-and-setup.html">Installation and setup</a></li>
+		<li><a href="browser-configuration.html">Browser configuration</a></li>
+		<li><a href="architecture.html">Architecture and request pipeline</a></li>
+		<li><a href="auth.html">Authentication</a></li>
+		<li><a href="feeds.html">Cloud / categorisation feeds</a></li>
+		<li><a href="logging.html">Logging and troubleshooting</a></li>
+		<li><a href="integrations.html">Integrations</a> — LDAP, Active Directory, ClamAV, ICAP, WCCP, and other external systems</li>
+		<li><a href="debug-headers.html">Debug response headers</a></li>
+		<li><a href="startup.html">startup.ini tunables</a></li>
+		<li><a href="daemon.html">Daemon, service, and files</a></li>
+	</ul>
+
+	<div class="note">
+		<strong>Looking for a specific feature and not finding it above?</strong> Every entry in this list is checked against the current Web UI menu. If a Web UI section is missing here, that's a documentation gap worth reporting, not a hidden or deprecated feature.
+	</div>
+</body>
+</html>

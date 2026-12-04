@@ -1,0 +1,10 @@
+$SOA 3000 ns1.in.dnsbl.org admin.in.dnsbl.org 0 600 300 86400 300
+$NS 3000 ns1.in.dnsbl.org
+
+#return 1.2.3.4 for unlisted domains
+* :1.2.3.4:Domain is not listed
+
+# return 127.0.0.2 for blacklisted sites
+:127.0.0.2:Domain is blacklisted
+badsite.com
+evilsite.net

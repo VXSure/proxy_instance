@@ -1,0 +1,139 @@
+.TH vxsure-DEBUG-HEADERS 7 "August 2026" "vxsure" "Miscellaneous Information"
+.SH NAME
+vxsure-debug-headers \- diagnostic HTTP headers
+.SH DESCRIPTION
+vxsure can attach diagnostic information to HTTP messages as
+.B X-vxsure-*
+and module-specific response headers. As a request moves through the
+pipeline, each section or filter that reaches a decision about the
+connection records its own outcome as a candidate for inclusion. When
+the connection is about to send a request onward to the origin (or an
+upstream proxy) or a response back to the browser, vxsure inserts
+both a fixed identity block and every header marked for that
+direction.
+.PP
+This is the supported way to see which profiles, categories, and
+filters applied to a request, directly off the live traffic, with no
+report to open.
+.SH ENABLE OR DISABLE
+In
+.B System configuration
+set
+.B Send Debugging Headers To
+(schema key
+.IR dheaders ):
+.TP
+.B NONE
+Do not send debugging headers (production default).
+.TP
+.B CLIENT
+Add debugging headers on responses to the browser (and similar clients).
+.TP
+.B SERVER
+Add debugging headers on requests forwarded to the origin (or upstream proxy).
+.TP
+.B BOTH
+Send to client and server.
+.PP
+Only enable CLIENT or BOTH on a test profile or management network.
+Debugging headers can reveal usernames, groups, and policy decisions.
+.SH ALWAYS INCLUDED (WHEN ENABLED)
+When debugging headers are enabled for that direction, vxsure
+always adds:
+.TP
+.B X-Powered-By
+Product name.
+.TP
+.B X-vxsure-Client-ID
+Client and request identifiers (\fIclientid.request\fR).
+.TP
+.B X-vxsure-User
+Authenticated or anonymous username.
+.TP
+.B X-vxsure-User-Groups
+Groups from Access restrictions and related sources.
+.TP
+.B X-vxsure-Profiles
+Access Profiles currently applied to the connection.
+.TP
+.B X-vxsure-Categories
+Website categories for the requested host.
+.TP
+.B X-vxsure-Ref-Categories
+Categories of the referring page (when Dynamic Categorization applies).
+.TP
+.B X-vxsure-Request-Types
+Request Types currently on the connection.
+.TP
+.B X-vxsure-Application-Signatures
+Matched application signatures.
+.TP
+.B X-vxsure-Response-Types
+Response Types currently on the connection.
+.TP
+.B X-vxsure-Time-Profiles
+Matched Time Profiler windows.
+.SH MODULE AND POLICY HEADERS
+Beyond the always\-included set, individual sections and filters attach
+their own named header describing what they specifically did with the
+request \(em only when that module actually ran and had something
+worth reporting. Commonly seen examples:
+.TP
+.B X-vxsure-Instance
+Service instance identifier.
+.TP
+.B X-vxsure-Subscription
+Present when the subscription is expired.
+.TP
+.B X-Registered-Domain
+Registered (eTLD+1) domain of the request host.
+.TP
+.B X-vxsure-Access-Policy
+Access Profiles decision / reason text.
+.TP
+.B X-vxsure-Template
+Template used for a block or info page.
+.TP
+.B X-vxsure-Request
+Request-side diagnostic from the HTTP path.
+.TP
+.B X-vxsure-Discovered-Type
+Content type discovered for the body.
+.TP
+.B X-Cookie-Filter
+Cookie filter outcome.
+.TP
+.B X-Text-Analyzer
+Text analyzer score or match detail.
+.TP
+.B X-DNSBL-Filter
+DNS Blacklist match detail.
+.TP
+.B X-Clam-AV / X-Virus-Scan
+Antivirus scanner results.
+.TP
+.B X-DLP-Check / X-Image-Filter / X-Elevated-Privacy
+DLP, image analyzer, and Elevated Privacy module results.
+.TP
+.B X-URL-Cat / X-REF-Cat
+Cloud categorisation (For example: SSqore) results.
+.PP
+Open the browser developer tools (Network -> response headers) or a
+packet capture to read these values. Correlate
+.B X-vxsure-Client-ID
+with Detailed logs
+.I client_id
+and
+.IR request_id .
+.SH BYPASS
+To skip filters for a role, use the Access restrictions
+.B Bypass
+field. Keep
+.B Allow bypassing
+when you need temporary Access Profiles DENY bypass (cookie).
+.SH SEE ALSO
+.BR vxsure (7),
+.BR vxsure-general (5),
+.BR vxsure-logging (7),
+.BR vxsure-access (5),
+.BR vxsure-profiles (5)

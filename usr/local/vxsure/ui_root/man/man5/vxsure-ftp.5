@@ -1,0 +1,127 @@
+.TH vxsure-FTP 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-ftp \- FTP-over-HTTP gateway behavior
+.SH DESCRIPTION
+.B FTP browsing
+lets vxsure act as an HTTP-to-FTP gateway: a client that only
+speaks HTTP to a proxy can still open \fIftp://\fR URLs, with vxsure
+handling the actual FTP conversation to the origin server. This is
+entirely global configuration \- there is no list of entries or rules
+here, and every \fIftp://\fR request shares the same settings.
+.PP
+Whether a client is allowed to use FTP browsing at all is decided by
+Access restrictions (the connection needs the appropriate proxy
+rights), not by anything in this section \- this section only controls
+how an already-permitted FTP request is carried out.
+.SH HOW IT WORKS
+.TP
+.B Anonymous credentials
+If the request carries no username, vxsure substitutes Username for
+anonymous login and Password for anonymous login before continuing. If
+the request does carry a username, vxsure uses exactly what the
+client supplied.
+.TP
+.B Firefox encoding workaround
+If the request's User-Agent header contains "Firefox", vxsure
+re-encodes any \fI+\fR character in the username or password to
+\fI%2B\fR before decoding it, correcting a quirk that would otherwise
+misread a \fI+\fR as a space.
+.TP
+.B Data channel
+For directory listings and file transfers, Passive mode decides how
+the data connection opens \- see Schema Fields below.
+.TP
+.B Directory listing sort
+When the client doesn't specify its own sort order and field, vxsure
+falls back to the configured Sort order and Sort field.
+.TP
+.B Control-channel timeout
+While waiting for the FTP server on the control connection, vxsure
+gives up after Timeout seconds. If Timeout is 0, vxsure uses the
+operating system's own TCP keepalive interval instead.
+.SH CACHING FTP TRANSFERS
+FTP file caching only happens when directory information for the file
+is available \fBand\fR the request's username is exactly the literal
+word \fIanonymous\fR (case-insensitive) \- this check is against the
+fixed word "anonymous" itself, not against whatever value is configured
+in Username for anonymous login. Changing Username for anonymous login
+to anything other than \fIanonymous\fR leaves anonymous logins working
+exactly as before, but files fetched that way stop being cached, since
+the substituted username no longer matches the fixed word the caching
+check looks for. Authenticated FTP transfers are never cached through
+this path.
+.SH SCHEMA FIELDS
+.TP
+.B Passive mode
+TRUE: vxsure asks the FTP server for a passive data port and
+connects to it (both channels originate from vxsure). FALSE:
+vxsure opens a local port and tells the server to connect back
+(active/PORT mode). Passive mode is the one to use when vxsure
+itself sits behind a firewall or NAT that would block an unsolicited
+inbound data connection.
+.TP
+.B Timeout
+Seconds to wait for FTP control-channel replies before giving up. 0
+falls back to the operating system's TCP keepalive interval.
+.TP
+.B Username for anonymous login
+Substituted as the FTP username whenever the client's own request
+carries none.
+.TP
+.B Password for anonymous login
+Substituted alongside Username for anonymous login under the same
+condition; conventionally an email-address-shaped string, the
+long-standing convention for anonymous FTP passwords.
+.TP
+.B Sort order
+Ascending or descending; used only when the client's own request
+doesn't specify a sort direction.
+.TP
+.B Sort field
+Name, size, or date; used only when the client's own request doesn't
+specify a sort field.
+.SH EXAMPLES
+.TP
+Anonymous FTP behind a restrictive firewall
+Passive mode TRUE; Username for anonymous login \fIanonymous\fR;
+Password for anonymous login \fInoone@nowhere.com\fR. A client opening
+\fIftp://files.example.com/pub/\fR with no credentials of its own is
+logged in anonymously over a passive data connection. Active mode would
+frequently fail here, since the origin server couldn't open an inbound
+data connection back through the firewall.
+.TP
+A large directory sorted by size
+Sort field SIZE; Sort order descending. A listing request without its
+own sort parameters shows the largest files first.
+.TP
+Changing the anonymous username breaks caching, not login
+Username for anonymous login changed from \fIanonymous\fR to
+\fIftpguest\fR. Clients with no credentials still log in successfully
+(now as \fIftpguest\fR), but files fetched this way are no longer
+cached \- the caching check looks specifically for the literal username
+\fIanonymous\fR.
+.TP
+FTP browsing without proxy rights
+FTP browsing configured normally; the client's Access restrictions
+entry does not grant proxy or FTP rights. The connection is refused by
+Access restrictions before Passive mode, anonymous credentials, or sort
+settings ever come into play.
+.SH VERIFICATION
+.IP \(bu 2
+With a client's browser proxy set to vxsure, open an \fIftp://\fR
+URL and confirm the listing or transfer succeeds.
+.IP \(bu 2
+If listings work but downloads stall or fail (or vice versa), toggle
+Passive mode \- the classic symptom of a firewall blocking the data
+channel in whichever mode is selected.
+.IP \(bu 2
+Confirm the client's Access restrictions entry actually grants
+proxy/FTP rights before troubleshooting anything in this section.
+.IP \(bu 2
+To confirm anonymous caching is active, fetch the same anonymous file
+twice and check whether the second fetch is served from cache, and that
+Username for anonymous login is still set to \fIanonymous\fR.
+.SH SEE ALSO
+.BR vxsure-access (5),
+.BR vxsure-cache (5),
+.BR vxsure (7)

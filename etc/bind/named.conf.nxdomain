@@ -1,0 +1,5 @@
+	// Redirect NXDOMAIN responses
+	zone "." {
+		type redirect;
+		file "/etc/bind/db.redirect";
+	};

@@ -1,0 +1,13 @@
+b4b6e6f171bfdf7632866c27af9f0d8ae69a4b4bb27fad79736a59fa7f4ebf8d  /opt/vxsure/bin/modules/dlp/dlp-2026.1204.1515.3.so
+3e4111dcaaf3f5bea094a4a8f237b6e8a592e5933c0264ecca91b3b058d1e645  /opt/vxsure/bin/modules/elevated/elevated-2026.1204.1515.3.so
+4599b1782ab8f5faa069f9873cce97331c79e9e59cc418b3192eecece7903ecf  /opt/vxsure/bin/modules/icap/icap-2026.1204.1515.3.so
+740b4dae61ba97a5328fd8a0d7c18c2e507f4d2992364f30fc09a2844b8170aa  /opt/vxsure/bin/modules/imgfilter/imgfilter-2026.1204.1515.3.so
+2af0daa2fa89662cfb50753320e01b9ef75c5912ab70b6aac7bfa47c6e5abde2  /opt/vxsure/bin/modules/jwt/jwt-2026.1204.1515.3.so
+f72bcb1de9d81b3218a41f27b3dccfa92d760de73d9eaa351e2f65b9e0906886  /opt/vxsure/bin/modules/rewrite/rewrite-2026.1204.1515.3.so
+155321bd475354e52e28b01529a4c8faf8af0ca92bdec06b4366a0a1385d0f9c  /opt/vxsure/bin/modules/sqscan/sqscan-2026.1204.1515.3.so
+ea610019e563dd6d08116bc8a017223d68778e7e974550113bc4832f40eb2fe1  /opt/vxsure/bin/modules/ssqore/ssqore-2026.1204.1515.3.so
+637ebb3e22ec3c22de568886466ba7e5091522cdfa620855df2f80da37d4cbcf  /opt/vxsure/bin/modules/wccp/wccp-2026.1204.1515.3.so
+a9718ea1874cd074cb811ad501b68796d0f26a507fc324212977e9e5c42ddb9c  /opt/vxsure/bin/vxsure-2026.1204.1515.3-swg-testing
+5f88eff6131efbd058089d09f0d36f03e091b41d5d9089f116925de2a7c460cc  /usr/local/bin/extended_log_to_access
+02eb2027e1160ae78b19d87369a4d8125fddbf730190e205fd250379746d02f2  /usr/local/bin/log_convert
+b53cfcedf00b3fc582d6a5fca0c2eaf5a105101e868a91ab81cb276cb02a3940  /usr/sbin/msktutil

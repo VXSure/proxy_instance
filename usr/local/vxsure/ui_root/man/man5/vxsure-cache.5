@@ -1,0 +1,152 @@
+.TH vxsure-CACHE 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-cache \- Caching section
+.SH DESCRIPTION
+.B Caching
+keeps a copy of HTTP responses in memory, keyed by URL, so a repeat
+request for the same object is served instantly instead of being
+re\-fetched from the origin \(em cutting bandwidth and speeding up
+browsing for every user behind vxsure. When global Enabled is off,
+caching is skipped entirely; every request goes straight to the origin
+and nothing is stored.
+.PP
+Three parts work together: global limits (memory ceiling, object size
+bounds, ICP settings used by Proxy chain's peer selection), Refresh
+entries (decide, per connection, whether a new response is cacheable and
+how long it stays fresh), and Store entries plus Manage cached objects
+for inspecting and purging what is cached.
+.PP
+\fBDisk caching is currently disabled in this build.\fR Store entries can
+be defined, but every newly cached object is kept in memory only \(em the
+disk path, quota, and integrity\-check settings on a Store entry have no
+effect on new writes regardless of configuration.
+.SH HOW IT WORKS
+.TP
+.B Refresh \(em first match wins
+vxsure walks enabled Refresh entries top to bottom; the first entry
+whose Profiles field matches the connection (blank matches every
+connection) wins. Its Cachable, Minimum age, Maximum age, Revalidate age,
+and Last\-Modified time factor values are applied, and no entry below it
+is consulted. If the winning entry's Cachable is off, the new object is
+marked invalid on arrival.
+.TP
+.B Freshness on a later read
+Minimum age guards against serving an object that changed very recently.
+Maximum age is a hard ceiling regardless of what the origin's own
+caching headers promised (\fI0\fR disables it). Revalidate age applies
+only when the origin gave no explicit freshness guidance at all.
+Last\-Modified time factor is a last\-resort heuristic used only when the
+origin gave no freshness guidance but did supply a Last\-Modified date.
+.TP
+.B Serving a cached object
+If a stored object's response carried \fICache\-Control: no\-cache\fR or
+\fIno\-store\fR: with Violate RFC off it is never served from cache and
+every request for it returns to the origin; with Violate RFC on it may
+be served, though a client request demanding revalidation can still force
+a fresh check. Otherwise, normal freshness rules from the entry that
+matched at write time apply.
+.TP
+.B Object size limits
+Minimum file size discards a completed object smaller than the limit
+(\fI0\fR disables the check). Maximum file size discards a response
+exceeding the limit during writing, unless the matching Refresh entry
+forces caching regardless of size (\fI0\fR disables the cap).
+.TP
+.B Memory management
+When total cached memory exceeds Memory cache size, a cleanup pass evicts
+least\-recently\-used, currently\-unread entries first, targeting Memory
+cache size minus Memory free extra. Clean interval sets the minimum time
+between cleanup passes.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled (cache_policy)
+Master switch; off skips cache lookup and write for every request.
+.TP
+.B Violate RFC (violate_rfc)
+Off: an object marked \fIno\-cache\fR/\fIno\-store\fR is never served
+from cache. On: such objects may be served.
+.TP
+.B Memory cache size (maxmemsize)
+Soft cap on total bytes kept in memory; exceeding it triggers cleanup.
+Accepts K/M/G suffixes.
+.TP
+.B Memory free extra (memextra)
+Bytes to free below Memory cache size during cleanup.
+.TP
+.B Minimum file size (minsize) / Maximum file size (maxsize)
+Post\-write and growth limits; see Object size limits above.
+.TP
+.B Prefetch window (prefetchwindow)
+Seconds after a Prefetching\-driven fetch during which a second prefetch
+write for the same URL is rejected.
+.TP
+.B ICP port (icpport) / ICP timeout (icptimeout)
+UDP port this appliance binds for ICP query/reply, and milliseconds to
+wait for a peer's ICP reply, used when Proxy chain selects peers via ICP.
+.TP
+.B Store balance method (sbalancemethod)
+Algorithm that would choose among enabled Store entries when disk caching
+is active: FILL SIZE or FILL PERCENT. No effect while disk caching
+remains disabled.
+.TP
+.B journal size (journalsize) / Clean interval (cleaninterval)
+Disk journal batching size (\fI0\fR = 128,000 records default) and the
+minimum seconds between cleanup passes (\fI0\fR = 30 seconds default).
+.SS Store entry fields (disk caching \(em currently inactive)
+.TP
+.B Enabled / Comment / Profiles
+Standard entry gating; blank Profiles matches every connection.
+.TP
+.B Path (path)
+Directory intended for this store's disk cache and journal. Has no
+effect on new writes while disk caching is disabled.
+.TP
+.B Maximum disk size (maxdisksize) / Disk free extra (diskextra)
+Quota for the store, and target free space below quota during cleanup.
+\fI0\fR on Maximum disk size is treated as unconfigured.
+.TP
+.B MD5 integrity check (md5)
+When disk caching is active, verifies each object's content hash on read
+and invalidates it on mismatch. No effect while disk caching is disabled.
+.SS Refresh entry fields
+.TP
+.B Enabled / Comment / Profiles
+Standard entry gating; the first enabled entry whose Profiles matches
+wins (see Refresh above).
+.TP
+.B Cachable (cachable)
+Off: new matching objects are marked invalid on arrival. On: normal
+caching governed by the age fields and the response's own headers.
+.TP
+.B Minimum age (minage) / Maximum age (maxage) / Revalidate age (validate) / Last\-Modified time factor (lmfactor)
+See Freshness above.
+.SH EXAMPLES
+.TP
+An uncachable profile ahead of a general entry
+Refresh entry 1: Profiles \fIuncachable\fR, Cachable off. Refresh entry
+2: Profiles blank, Cachable on with normal age settings. Connections
+carrying \fIuncachable\fR get new objects marked invalid; every other
+connection falls through to entry 2's age settings.
+.TP
+Violate RFC off \(em a no\-store response is never replayed
+Violate RFC off; the origin sent \fICache\-Control: no\-store\fR on a
+response nonetheless written to cache during the fetch. A second client
+request re\-fetches from the origin instead of serving the cached copy.
+.TP
+A Store entry configured, but writes stay memory\-only
+A Store entry Enabled with Path \fI/var/cache/vxsure\fR and a
+configured quota; global caching Enabled. Objects continue to be cached
+in memory only \(em the disk path and quota have no effect while disk
+caching remains disabled in this build.
+.TP
+Purging matching entries with Manage cached objects
+A regular\-expression pattern entered with "Delete matches." Every
+currently cached entry whose key matches is invalidated and removed,
+except one a client is actively reading.
+.SH SEE ALSO
+.BR vxsure-forward (5),
+.BR vxsure-prefetch (5),
+.BR vxsure-profiles (5),
+.BR vxsure (7),
+.BR vxsure-logging (7)

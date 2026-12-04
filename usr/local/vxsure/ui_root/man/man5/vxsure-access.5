@@ -1,0 +1,158 @@
+.TH vxsure-ACCESS 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-access \- Access Restrictions section
+.SH DESCRIPTION
+.B Access restrictions
+is the front door: it decides whether a client may connect to vxsure
+at all, and what rights it gets if so. It runs before any content
+inspection \(em Access Profiles, Categories, DLP, and every filter section
+only ever see a connection that Access restrictions has already let
+through. Two ordered entry lists, Allow list and Deny list, carry the
+actual entries; \fBDefault Access Policy\fR picks which list is walked
+first.
+.SH EVALUATION MODEL
+.TP
+.B First match wins, not cumulative
+Within a list, enabled entries are tested top to bottom; the moment one
+entry's match fields all fit the connection, that entry wins the pass and
+no entry below it in that list is considered for this pass. This is the
+opposite of Access Profiles, which is cumulative \(em do not assume the
+two behave alike.
+.TP
+.B Two passes
+After the first list produces a match or a definite non\-match, the
+other list is walked as a second pass and can override the first \(em a
+Deny list entry can revoke what an Allow entry just granted, or vice
+versa. If the first list matches nothing, the second list is skipped and
+Default Access Policy decides directly.
+.TP
+.B Match fields
+Profiles, Interface, IP Address, and LDAP Profiles must all fit (a blank
+field means "any"). IP Address matching uses the \fIX\-Forwarded\-For\fR
+header instead of the real client IP whenever it is present \(em if
+nothing upstream of vxsure strips or validates that header, a client
+can forge it to impersonate a different address. LDAP Profiles can only
+match once vxsure already knows the signed\-in user's identity; on a
+first, unauthenticated request an LDAP\-Profiles\-only entry cannot match
+and will not by itself trigger a login prompt.
+.TP
+.B Authentication
+If the matched entry also requires credentials (System authentication on,
+or a User name set) and none are present yet, the client is challenged
+and the list is re\-evaluated once credentials arrive. With System
+authentication on, validation tries a password cache, then PAM, then an
+LDAP bind, in that order, and User name (if set) is a regular expression
+against the authenticated login. With System authentication off, User
+name and Password on the entry must match the supplied credentials
+exactly.
+.TP
+.B Recommended entry ordering
+No\-authentication entries before authenticated ones; within those,
+IP/Interface\-restricted entries before unrestricted ones; LDAP Profiles
+entries before User\-name\-pattern entries; a fully open authenticated
+catch\-all (blank IP, System authentication on, blank User name) must be
+last in the Allow list. In general, specific entries above broad ones, in
+both lists independently.
+.TP
+.B What a matching entry grants
+Access rights, Bypass module skips, and MAX Concurrent Connections from
+the one matching entry, plus a rebuilt connection User\-Groups set: the
+entry's own Add to User\-Groups values, followed automatically by the
+signed\-in user's LDAP groups and directory identity. Every later
+section's User\-Groups matching tests this assembled set, not just Add to
+User\-Groups alone.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Default Access Policy (policy)
+Deny (recommended) or Allow. Selects which list is walked first, and the
+outcome when nothing matches either list.
+.TP
+.B Kerberos / SSO (ntlm_authentication)
+Enables Negotiate/GSSAPI single sign\-on; only takes effect when a keytab
+is present at startup.
+.SS Entry fields (Allow list and Deny list share this template)
+.TP
+.B Enabled
+Disabled entries are skipped entirely during the walk.
+.TP
+.B Comment
+Written to native security logs when this entry matches.
+.TP
+.B Trace Entry (profile_tracing)
+Logs each User\-Group this entry adds; turn off after testing.
+.TP
+.B LDAP Profiles
+Exact match against the signed\-in user's login or directory group list.
+A leading \fI!\fR negates. Blank is ignored. Requires an already
+authenticated identity.
+.TP
+.B Profiles (add_profiles)
+Limits the entry to connections already carrying a listed Access Profile.
+A leading \fI!\fR negates. Blank is ignored.
+.TP
+.B Interface
+Limits the entry to one or more listener \fIIP:port\fR sockets. Blank
+means any listener.
+.TP
+.B IP Address
+Single address, comma list, or hyphen range; CIDR is not supported. Blank
+means any client IP.
+.TP
+.B System authentication (pamauth)
+On: challenges for credentials and validates via password cache, then
+PAM, then LDAP bind. Off: uses this entry's own User name/Password as an
+exact pair (or leaves the entry anonymous if both are blank).
+.TP
+.B User name
+Regular expression against the authenticated login when System
+authentication is on; exact literal string when it is off.
+.TP
+.B Password
+Exact literal string, used only when System authentication is off.
+.TP
+.B Access
+Rights granted on match: Web interface, Proxy requests, HTTP requests,
+Transparent proxying, CONNECT requests, Allow bypassing.
+.TP
+.B Bypass
+Modules skipped on match. DLP only actually skips if Allow bypassing is
+also granted.
+.TP
+.B Interface username / Interface password
+Optional second Web interface login, required together; relevant only if
+the entry also grants the Web interface right.
+.TP
+.B Add to User\-Groups
+Group names added to the connection's User\-Groups on match. LDAP groups
+and directory identity are added automatically alongside these.
+.TP
+.B MAX Concurrent Connections
+Per\-user, per\-client\-IP concurrency cap; \fI0\fR means uncapped.
+.SH EXAMPLES
+.TP
+Unreachable specific entry behind a broad one
+Allow list: entry 1 unconditional (no IP, no Profiles, no User name,
+matches any authenticated user); entry 2 below it restricted to an
+Accountants LDAP group. Every accountant matches entry 1 first; entry 2
+never fires and never adds its User\-Group. Fix: move the Accountants
+entry above the general entry.
+.TP
+Recommended Allow\-list shape
+Top to bottom: IP\-restricted no\-auth entries, then LDAP Profiles
+entries, then User\-name\-pattern entries for named roles, then a single
+blank/blank/blank authenticated catch\-all last.
+.TP
+Deny list overriding an Allow match
+Default Access Policy Deny; Allow list has a broad entry granting access
+by IP range; Deny list has a specific entry for one IP inside that range.
+The Allow pass matches the range; the Deny pass then matches the specific
+IP and overrides it \(em that address is blocked even though it falls
+inside the allowed range.
+.SH SEE ALSO
+.BR vxsure-profiles (5),
+.BR vxsure-ldap (5),
+.BR vxsure-dlp (5),
+.BR vxsure-auth (7),
+.BR vxsure (7),
+.BR vxsure-logging (7)

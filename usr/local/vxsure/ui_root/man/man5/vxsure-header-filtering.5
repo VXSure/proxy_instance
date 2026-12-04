@@ -1,0 +1,190 @@
+.TH vxsure-HEADER-FILTERING 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-header-filtering \- Header Filter removal and injection of HTTP headers
+.SH DESCRIPTION
+.B Header filter
+removes or adds HTTP header fields on traffic passing through
+vxsure \- on the client's request, on the server's response, or on
+both. It works one header field at a time: each field on a message
+(\fIReferer\fR, \fIUser-Agent\fR, \fIServer\fR,
+\fIContent-Security-Policy\fR, and so on) is tested independently.
+.PP
+Three entry lists carry the configuration: the
+.B Allow list
+and
+.B Deny list
+together decide which header fields are allowed through and which are
+stripped, with the section's Policy setting deciding which list is
+checked first; the
+.B Insert list
+independently adds brand-new header fields to the stream.
+.PP
+Header filter is a different control from Access Profiles and Data
+Loss Prevention: Access Profiles decides whether a destination is
+reached at all, and DLP inspects what a user uploads. Header filter's
+Insert entries can also shape what an already-allowed page is permitted
+to do once loaded, by writing a Content-Security-Policy onto the
+response \- a meaningful defense even for destinations you have chosen
+to allow, since a legitimate site can still be abused to run injected
+scripts, load a third-party tracking pixel, or exfiltrate data.
+.SH HOW IT WORKS
+.TP
+.B Per-field evaluation
+For every header field on the message being filtered, vxsure decides
+allow or strip independently.
+.TP
+.B List order (Policy Deny)
+vxsure walks the Allow list first, then the Deny list.
+.TP
+.B List order (Policy Allow)
+vxsure walks the Deny list first, then the Allow list \- this lets
+an Allow entry restore a field an earlier Deny entry removed, and lets
+a Deny entry strip a field an earlier Allow entry kept.
+.TP
+.B First match within a pass
+Within each list pass, entries are checked top to bottom; the first
+entry whose Type and Value both match wins for that field, and no entry
+below it in that pass is checked for that field.
+.TP
+.B Logging
+A stripped field is removed from the message and logged as
+\fIremoved\fR; a kept field is logged as \fIallowed\fR.
+.TP
+.B Insert runs last
+Insert runs after the Allow/Deny decision is final. Every enabled,
+matching Insert entry whose Type and Value are both non-blank adds its
+header \- Insert entries are cumulative, not first-match; more than one
+can fire on the same message. Inserted values go through variable
+expansion, so a value like the signed-in username or client IP can be
+embedded directly.
+.SH CONTENT-SECURITY-POLICY TIERS
+Content-Security-Policy is a response header telling the browser what
+an already-loaded page is allowed to do. Because a browser combines
+multiple \fIContent-Security-Policy\fR headers by intersecting them, a
+CSP written by an Insert entry only takes clean effect if the
+destination's own CSP is stripped first with a Deny entry \- skip that
+step and the browser merges the site's own policy with vxsure's,
+usually producing a more restrictive result than intended and pages
+that appear broken for non-obvious reasons.
+.PP
+vxsure's built-in Profile catalog offers three tiers of increasing
+openness, assigned via Access Profile and referenced from Insert
+entries:
+.TP
+.B Minimal content access
+The default baseline every connection should get. A CSP sandbox that
+disables everything except same-origin scripts and forms;
+\fIconnect-src\fR and \fIscript-src\fR are restricted to the page's own
+host domain, with violations reported back to vxsure.
+.TP
+.B Standard content access
+Relaxes \fIconnect-src\fR and \fIchild-src\fR to also reach the page's
+own host domain, keeping other directives as tight as the minimal tier.
+.TP
+.B Full content access
+Removes the added restriction entirely, once a connection is confirmed
+trustworthy.
+.PP
+Pair any of these with a Deny entry that strips the response's own
+\fIContent-Security-Policy\fR header first.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Turns Header filter on or off for all connections, unless the matching
+Access entry's Bypass grants Header filtering.
+.TP
+.B Policy
+The default outcome when no Allow/Deny entry matches a header field:
+Deny strips it, Allow forwards it. Also decides which list is walked
+first.
+.SS Entry fields (Allow list and Deny list share this template)
+.TP
+.B Enabled
+Disabled entries are skipped and never match.
+.TP
+.B Comment
+Operator note; shown only in the configuration, never to end users.
+.TP
+.B Profiles
+Limits the entry to connections that already carry one of these Access
+Profiles. Blank matches every connection. Prefix a Profile with
+\fI!\fR to apply the entry only when that Profile is absent (for
+example: \fI!Guest\fR).
+.TP
+.B Type
+A regular expression against the header field name (For example:
+\fIReferer\fR, \fIUser-Agent\fR). Blank matches any header name.
+.TP
+.B Value
+A regular expression against the header field's value. Blank matches
+any value.
+.TP
+.B Applies to
+CLIENT HEADER (request headers), SERVER HEADER (response headers), or
+both selected together.
+.SS Insert entry fields
+Insert shares the same Enabled, Comment, Profiles, and Applies to
+fields as above, plus:
+.TP
+.B Type
+Here it is the literal header name to add (not a regular expression).
+.TP
+.B Value
+The header's body text. Supports connection variables, so it can carry
+the signed-in username, client IP, or similar values. Both Type and
+Value must be non-blank for the entry to apply.
+.SH EXAMPLES
+.TP
+Strip Referer for everyone except Marketing
+Policy Deny; Allow entry with Profiles \fIMarketing\fR, Type
+\fIReferer\fR, Applies to CLIENT HEADER. Every client request loses the
+\fIReferer\fR field, except connections carrying the Marketing profile,
+which keep it.
+.TP
+Allow everything, hide the server banner
+Policy Allow; Deny entry with Type \fIServer\fR, Applies to SERVER
+HEADER. The \fIServer\fR field is stripped from every response, hiding
+the origin's web-server signature.
+.TP
+Insert a custom request header
+Insert entry with Type \fIX-Proxy-User\fR, Value carrying the signed-in
+username, Applies to CLIENT HEADER. Matching connections get an
+\fIX-Proxy-User\fR field added with the username variable expanded.
+.TP
+Enforce a Content-Security-Policy correctly
+For example: an administrator wants every connection to default to the
+minimal-access CSP tier, but a specific line-of-business web tool needs
+to reach its own backend. Configuration: a Deny entry strips the
+response's \fIContent-Security-Policy\fR field on all connections; an
+Insert entry applies the minimal-access tier to all connections by
+default; a second Insert entry, gated to the tool's profile, applies
+the standard-access tier instead. Result: every response gets a clean,
+vxsure-authored CSP; most sites run under the tight same-origin-only
+policy, and the one tool that needs its own backend gets the slightly
+more permissive tier.
+.SH VERIFICATION
+.IP \(bu 2
+Use View headers in the Web UI to capture real header names and values
+before writing a regular expression against them.
+.IP \(bu 2
+Turn on native logging for header filtering and look for
+\fIremoved:\fR / \fIallowed:\fR lines matching the field expected to be
+affected.
+.IP \(bu 2
+Open Reports → Detailed logs while reproducing the request from a
+known client, and confirm which entry actually matched.
+.IP \(bu 2
+Turn on Send Debugging Headers To (client-only on test networks) and
+use browser devtools to confirm the \fIContent-Security-Policy\fR
+header a page actually received matches the intended tier \- a page
+that looks broken after adding a CSP entry usually means the site's own
+CSP wasn't stripped first.
+.SH SEE ALSO
+.BR vxsure-dlp (5),
+.BR vxsure-cookies-filtering (5),
+.BR vxsure-profiles (5),
+.BR vxsure-access (5),
+.BR vxsure-debug-headers (7),
+.BR vxsure-logging (7),
+.BR vxsure (7)

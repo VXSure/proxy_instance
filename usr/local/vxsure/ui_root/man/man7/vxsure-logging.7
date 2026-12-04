@@ -1,0 +1,251 @@
+.TH vxsure-LOGGING 7 "August 2026" "vxsure" "Miscellaneous Information"
+.SH NAME
+vxsure-logging \- vxsure logs, log levels, and troubleshooting
+.SH DESCRIPTION
+vxsure writes several log families. Use them together when diagnosing
+policy behaviour: the
+.I Detailed logs
+show what happened to each transaction; the
+.I Native logs
+show internal diagnostic messages from modules; the
+.I Config logs
+record Web UI and configuration activity.
+.PP
+Most logs can be viewed in the Web UI under
+.BR Reports .
+Files live under
+.IR /var/log/vxsure/ .
+.SH LOG FAMILIES
+.TP
+.B Native logs
+Internal diagnostic stream from vxsure's own modules.
+Each line is timestamped and labeled with a log family. For example:
+.IR security: ", " ldap: ", " cache: .
+Default file:
+.I /var/log/vxsure/native/vxsure.log
+.TP
+.B Detailed logs
+One line per client transaction (tab-separated). Includes client IP,
+username, URL, method, status, bytes, filter name, filtering reason,
+profiles, categories, user groups, and related fields. Use this log first
+when a user reports a block or unexpected allow.
+Default file:
+.I /var/log/vxsure/extended/extended.log
+.TP
+.B Config logs
+Records configuration and Web UI actions: user, section, action,
+arguments, URL, and reason. Use when tracking who changed a policy and
+when.
+Default file:
+.I /var/log/vxsure/config/config.log
+.TP
+.B Performance log
+Periodic resource and throughput statistics.
+.I /var/log/vxsure/performance/performance.log
+.TP
+.B CSP log
+Content-Security-Policy violation reports when CSP logging is enabled.
+.I /var/log/vxsure/csp/csp.log
+.TP
+.B Syslog
+When running in the foreground, or when the native logger is unavailable,
+native log messages are also sent to syslog (facility daemon, ident
+.BR vxsure ).
+Startup messages from the init script use ident
+.BR vxsure.init .
+.SH VIEWING LOGS
+In the Web UI open
+.B Reports
+and use:
+.TP
+.B Native logs
+Live tail of the native diagnostic log.
+.TP
+.B Detailed logs
+Search and filter transaction records (by user, URL, filter, date, and
+other columns exposed in the Reports query form).
+.TP
+.B Config logs
+Configuration change history.
+.TP
+.B Dashboard / Statistics
+Overview charts derived from logged traffic.
+.TP
+.B Active Connections, Connection Pool, DNS Cache, Password Cache, SSL Certs/Cache
+Live operational state (not historical logs, but useful alongside logs).
+.SH LOG LEVEL (NATIVE / PUTLOG)
+Diagnostic volume is controlled by
+.B LOG_LEVEL
+in
+.IR /opt/vxsure/startup.ini .
+It is a bitmask; add family values to enable more detail. Important
+families for troubleshooting:
+.TP
+.B SECURITY (8388608)
+Access decisions, authentication success and failure, blocks.
+.TP
+.B LDAP (4)
+Directory lookups and LDAP authentication.
+.TP
+.B PROFILES (67108864)
+Access Profiles evaluation and matching.
+.TP
+.B REQUEST (1), NETWORK (2)
+Request flow and connection events.
+.TP
+.B HEADER (8), COOKIE (32), REDIRECT (64), REWRITE (512)
+Privacy and content modules.
+.TP
+.B CACHE (2048), FORWARD (16384), SSL (524288)
+Performance and HTTPS paths.
+.TP
+.B CATEGORY (1048576)
+Website categorisation.
+.TP
+.B WARN (16777216), ERROR (33554432)
+Always review warnings and errors when investigating incidents.
+.TP
+.B DEBUG (134217728)
+Very verbose module tracing. Enable only temporarily; disable when
+finished to avoid large logs and overhead.
+.PP
+Default
+.B LOG_LEVEL
+is
+.BR 134217727
+(everything except DEBUG). For deep tracing set
+.B 268435455
+(all families including DEBUG).
+.PP
+Messages logged under the DEBUG family are suppressed unless the DEBUG
+bit is set in
+.BR LOG_LEVEL .
+.SH DETAILED LOG FIELDS (KEY COLUMNS)
+Each Detailed log row includes fields such as:
+.IP \(bu
+client_id, request_id (correlate multiple log lines for one client)
+.IP \(bu
+client_ip, username, interface
+.IP \(bu
+method, url, status, size, upload, download
+.IP \(bu
+filter_name, filtering_reason (which module blocked or modified the request)
+.IP \(bu
+profiles, user_groups, request_profiles, categories, application_signatures
+.IP \(bu
+bypassed (whether bypass was active)
+.PP
+When a user is blocked, search Detailed logs for their username or IP and
+read
+.I filter_name
+and
+.IR filtering_reason .
+Then enable the matching native log family (For example: SECURITY for
+Access restrictions) if you need more detail.
+.SH CONFIG LOG FIELDS
+Config log columns include access time, interface, username, section,
+action, arguments, config file, client id, page, HTTP method, URL,
+referer, and reason. Use these to audit policy edits from the Web UI.
+.SH ROTATION AND SIZE
+.TP
+.B LOG_SIZE_LIMIT
+in
+.I startup.ini
+(default
+.BR 1G ).
+When a log reaches this size it is rotated.
+.TP
+.B PROCESS_OLD_LOGS
+Rotation policy:
+.B 0
+delete old file,
+.B 1
+compress,
+.B 2
+close only (default on appliance).
+.PP
+The init script can run disk cleanup on log directories when space is low
+(\fBspace_clean\fR argument).
+.SH REMOTE LOG FORWARDING
+Optional UDP targets in
+.I startup.ini
+:
+.TP
+.B NATIVE_UDP_IP / NATIVE_UDP_PORT
+.TP
+.B EXTENDED_UDP_IP / EXTENDED_UDP_PORT
+.TP
+.B CONFIG_UDP_IP / CONFIG_UDP_PORT
+.PP
+When set, copies of log records are sent to a remote collector in addition
+to local files.
+.SH POLICY TRACE
+On an individual policy entry in the Web UI, enable
+.B Trace Entry
+to emit extra native log lines when that entry is evaluated. Use this to
+confirm rule order and match criteria without enabling global DEBUG.
+.SH TROUBLESHOOTING WORKFLOW
+.IP 1.
+Reproduce the issue and note time, client IP, and username.
+.IP 2.
+Search
+.B Detailed logs
+for filter_name and filtering_reason.
+.IP 3.
+If the reason is unclear, enable SECURITY (and the module family shown
+in filter_name) in LOG_LEVEL; retry once.
+.IP 4.
+For access or auth problems, also check Native logs for
+.B security:
+and
+.B ldap:
+lines.
+.IP 5.
+For unexpected policy after a Web UI change, check
+.B Config logs
+for the same time window.
+.IP 6.
+Disable DEBUG when finished.
+.SH EXAMPLES
+.TP
+Cannot browse at all
+If Detailed logs show no rows for the client IP, the request never reached
+vxsure (wrong proxy, firewall, or service down). If rows show access deny,
+fix Access restrictions.
+.TP
+One site blocked
+Find the URL in Detailed logs and read
+.B filter_name
+and
+.BR filtering_reason .
+Adjust the matching Access Profiles or scanner policy; use Trace Entry on
+the suspect entry.
+.TP
+Repeated password prompts
+Confirm Kerberos / SSO or System authentication settings; check Native
+.BR security: ,
+.BR pam: ,
+and
+.B ldap:
+lines; clear Password Cache after fixing credentials.
+.SH FILES
+.TP
+.I /var/log/vxsure/native/vxsure.log
+Native diagnostic log.
+.TP
+.I /var/log/vxsure/extended/extended.log
+Detailed transaction log.
+.TP
+.I /var/log/vxsure/config/config.log
+Configuration audit log.
+.TP
+.I /opt/vxsure/startup.ini
+LOG_LEVEL, LOG_SIZE_LIMIT, PROCESS_OLD_LOGS, UDP targets.
+.SH SEE ALSO
+.BR vxsure (8),
+.BR vxsure (7),
+.BR vxsure-access (5),
+.BR vxsure-auth (7),
+.BR vxsure-profiles (5),
+.BR vxsure-debug-headers (7),
+.BR vxsure-tools (1)

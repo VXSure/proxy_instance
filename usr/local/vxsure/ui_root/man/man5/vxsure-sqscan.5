@@ -1,0 +1,106 @@
+.TH vxsure-SQSCAN 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-sqscan \- SqScan built-in antivirus section
+.SH DESCRIPTION
+.B SqScan
+is vxsure's built-in, in-memory antivirus scanner for uploaded and
+downloaded content. Unlike Clam antivirus, it needs no external scanning
+daemon \(em scanning happens inside vxsure itself. When malware is
+detected, the connection is hard-blocked (\fBDO NOT BYPASS\fR) with no
+continue option, regardless of any bypass right the connection holds.
+.PP
+Use the
+.B sqscan status
+panel in the Web UI to confirm the scanner is Ready and its signatures are
+current before relying on it. See also Clam antivirus and ICAP for
+additional scanning layers.
+.SH HOW IT WORKS
+.TP
+.B Master switch
+When Enabled is off, every SqScan hook returns immediately \(em nothing is
+scanned. When on, scanning also requires the scanner engine to have
+initialized successfully (shown as Ready in sqscan status).
+.TP
+.B First match wins
+For each buffered upload or download, vxsure walks the enabled entries
+top to bottom and selects the first whose Profiles field matches the
+connection; entries below it are not evaluated for that part.
+.TP
+.B BYPASS is the only level that changes behaviour
+If the matching entry's Malware Security Level is BYPASS, scanning is
+skipped entirely and counted as bypassed. STANDARD, HIGH, and PARANOID are
+stored on the entry for operator reference but currently all scan with the
+same fixed engine options.
+.TP
+.B Malware Types is informational only
+Selections here are stored with the entry but are not passed to the
+scanner. Detection is driven entirely by the scanner engine's own
+built-in signature set.
+.TP
+.B Enforcement
+A detected virus blocks the connection with DO NOT BYPASS \(em this is
+always a hard block; the Allow bypassing access right has no effect on a
+SqScan block.
+.TP
+.B Access-level bypass
+If Access restrictions grants a connection the Bypass setting for
+antivirus, SqScan is skipped entirely (the same Bypass setting also
+covers Clam antivirus).
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Master switch. When off, hooks exit immediately. When on, scanning also
+requires the scanner engine to have initialized successfully.
+.SS Policy entry fields
+.TP
+.B Profiles
+Limits this entry to connections that carry at least one of the listed
+Access Profiles; blank matches every connection.
+.TP
+.B Malware Security Level
+BYPASS skips SqScan entirely for a matching connection. STANDARD, HIGH,
+and PARANOID label the entry but currently all scan with the same fixed
+engine options.
+.TP
+.B Malware Types
+Threat categories recorded on the entry for operator reference: Virus,
+Spyware, Adware, Spam, Rootkit, Dialer, Malicious App, Archive Bomb. Not
+forwarded to the scan engine \(em detection uses the engine's own
+signature set regardless of which categories are checked here.
+.SH EXAMPLES
+.TP
+Scan everyone
+Enabled on; one entry with Profiles blank, Malware Security Level
+STANDARD. All buffered upload and download content on matching
+connections is scanned in memory; a detected virus hard-blocks the
+connection.
+.TP
+Skip scanning for a trusted group
+Entry A (top): Profiles \fIADMIN\fR, Malware Security Level BYPASS. Entry
+B: Profiles blank, Malware Security Level STANDARD. Connections carrying
+the ADMIN profile match entry A first and skip scanning; every other
+connection falls through to entry B and is scanned.
+.TP
+Verifying with the EICAR test file
+sqscan status shows Ready; download the EICAR test file through a
+connection covered by a scanning entry. The download is blocked with DO
+NOT BYPASS, and Detailed logs record the detection.
+.SH HOW TO VERIFY
+.IP \(bu 2
+Check sqscan status in the Web UI \(em confirm the module is enabled, the
+scanner reports Ready, and signatures are current.
+.IP \(bu 2
+Download the EICAR test file through the proxy from a scanned connection.
+.IP \(bu 2
+Enable the antivirus log level to see native SqScan lines for
+troubleshooting.
+.IP \(bu 2
+Watch the dashboard counters: Objects Scanned, Threats Detected, and Scan
+Bypassed \(em a rising Scan Bypassed count with no corresponding BYPASS
+entries usually points to the scanner not being Ready.
+.SH SEE ALSO
+.BR vxsure-profiles (5),
+.BR vxsure-access (5),
+.BR vxsure (7),
+.BR vxsure-logging (7)

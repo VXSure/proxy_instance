@@ -1,0 +1,119 @@
+.TH vxsure-CLAMAV 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-clamav \- Clam Antivirus section
+.SH DESCRIPTION
+.B Clam antivirus
+sends the content of uploads and downloads to a ClamAV scanning daemon
+(\fIclamd\fR) and blocks the connection when a virus is detected \(em
+stopping malware from reaching users' browsers (drive\-by downloads,
+malicious attachments) and stopping infected files from leaving the
+network. It is one of two built\-in scan engines; the other is SqScan, an
+in\-memory scanner needing no external daemon. Many deployments run both,
+or add ICAP scanning, for defense in depth.
+.SH HOW IT WORKS
+.IP "1." 3
+On every configuration reload, vxsure tests the connection to
+\fIclamd\fR using the configured hostname/socket and port. If the section
+is disabled, every scan hook returns immediately and nothing is sent to
+the scanner.
+.IP "2." 3
+For each buffered upload or downloaded file, vxsure walks the enabled
+entries top to bottom; the first entry whose Profiles field matches the
+connection is the one used for that part \(em no entry below it is
+evaluated for that part.
+.IP "3." 3
+The matching entry streams the content to \fIclamd\fR, which replies
+clean or \fIFOUND\fR naming the detected threat.
+.IP "4." 3
+On \fIFOUND\fR, vxsure blocks the connection and shows a template
+page with the virus name available to it. Template resolution: the
+matching entry's own Template, then the section's Default template, then
+the built\-in error page \(em whichever is first non\-blank.
+.IP "5." 3
+Block severity: if the connection also carries the Allow bypassing access
+right, the block is a soft DENY that can offer a continue option;
+otherwise it is a hard DO NOT BYPASS block with no continue option,
+regardless of the entry's own configuration.
+.IP "6." 3
+If Access restrictions grants the connection a Bypass for antivirus, Clam
+antivirus is skipped entirely and never reaches step 2.
+.PP
+Content already cached and marked clean from a prior scan is not
+re\-scanned, and scan results for identical in\-memory content are
+reused rather than re\-sent to \fIclamd\fR \(em neither changes what gets
+blocked, only avoids re\-scanning known\-clean content.
+.SH ORDERING
+Clam antivirus entries are first\-match\-wins, not cumulative \(em the
+same evaluation model as Access restrictions, and the opposite of Access
+Profiles. If a broad entry with a blank Profiles field sits above a
+narrower one, the narrow entry can never fire for any connection the
+broad entry also matches. Put specific\-profile entries above broad or
+blank\-profile entries.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Master switch. On: scans buffered uploads and downloads through ClamAV.
+Off: scan hooks return immediately and the section shows disabled.
+.TP
+.B ClamAV hostname or socket path (clamavhost)
+TCP hostname/IP of \fIclamd\fR, or an absolute Unix socket path starting
+with \fI/\fR. For example: \fI/var/run/clamav/clamd.ctl\fR. A path uses a
+local socket; a hostname uses TCP on ClamAV port.
+.TP
+.B ClamAV port (clamavport)
+TCP port for \fIclamd\fR when the host field is a hostname (default
+3310). Ignored when the host field is a Unix socket path.
+.TP
+.B Default template (dtempl)
+Shown when a virus is detected and the matching entry leaves Template
+blank. If also blank, vxsure falls back to the built\-in error page.
+.SS Policy entry fields
+.TP
+.B Enabled
+Off skips this entry entirely during the walk.
+.TP
+.B Comment
+Operator note appended to the block reason when ClamAV reports a virus on
+a connection this entry matched.
+.TP
+.B Profiles
+Limits this entry to connections carrying the listed Access Profiles.
+Blank matches any connection; a plain profile applies the entry when
+present; a profile prefixed \fI!\fR applies the entry when absent. With
+several profiles listed, the first one that resolves decides.
+.TP
+.B Template (templ)
+Shown when this entry's match results in a block. If blank, falls through
+to Default template, then the built\-in error page.
+.SH EXAMPLES
+.TP
+Scan everyone through a local scanner
+Enabled on; ClamAV hostname or socket path
+\fI/var/run/clamav/clamd.ctl\fR; one entry, Profiles blank, Enabled on,
+Template \fIvirus\fR. Every buffered upload and download is scanned;
+infected content is blocked with the \fIvirus\fR template.
+.TP
+Scan staff, skip a bypass\-tagged group
+Entry A (top): Profiles \fI!BYPASS CLAMAV SCANNING\fR, Enabled on. Entry
+B: Profiles \fIBYPASS CLAMAV SCANNING\fR, Enabled off \(em connections
+carrying that profile never match entry A and fall through unmatched.
+Only connections without the bypass profile are scanned.
+.TP
+Remote scanner over TCP
+ClamAV hostname or socket path \fI10.0.0.20\fR; ClamAV port \fI3310\fR.
+vxsure opens a TCP connection to the scanner host for each scan
+instead of using a local socket.
+.SH RECOMMENDED PRACTICE
+Keep the ClamAV signature database current, whether the scanner runs on
+the appliance or a separate host. Confirm the scanner is reachable before
+relying on this section. Consider SqScan or ICAP as a second scanning
+layer where policy calls for defense in depth. Reserve the antivirus
+Bypass setting in Access restrictions for break\-glass roles only.
+.SH SEE ALSO
+.BR vxsure-sqscan (5),
+.BR vxsure-icap (5),
+.BR vxsure-access (5),
+.BR vxsure-templates (5),
+.BR vxsure (7),
+.BR vxsure-logging (7)

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Browser configuration</title>
+	<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+	<nav class="top"><a href="index.html">Documentation</a></nav>
+	<h1>Browser configuration</h1>
+	<p>Before vxsure can see a client's traffic at all, that traffic has to actually reach it. There are two ways to arrange that, and which one you're using changes both how you configure clients and which <a href="access.html">Access restrictions</a> rights matter.</p>
+
+	<h2>Explicit proxy vs. transparent</h2>
+	<dl>
+		<dt>Explicit proxy</dt>
+		<dd>The browser (or OS) is configured with vxsure's address and port, and sends requests to it directly, knowing it's talking to a proxy. Governed by the Access restrictions <strong>Proxy requests</strong> right.</dd>
+		<dt>Transparent</dt>
+		<dd>The client is configured normally, as if going straight to the Internet — it has no idea vxsure exists. Traffic is redirected to vxsure at the network level instead (see <a href="wccp.html">WCCP</a>). Governed by the separate <strong>Transparent proxying</strong> right — a client can be allowed one way and not the other.</dd>
+	</dl>
+	<p>These are independent of each other and independent of the <strong>CONNECT requests</strong> right, which specifically covers HTTPS tunnels: a client can have HTTP allowed and CONNECT (HTTPS) denied, or the reverse. This page covers explicit proxy setup, since that's what an admin actually configures per client; transparent deployment is a network-redirection topic covered in <a href="wccp.html">WCCP</a>.</p>
+
+	<h2>Find vxsure's proxy address</h2>
+	<p>Open <strong>Network settings → Listen</strong> in the Web UI and note the IP and port vxsure is listening on (commonly port 8080, but this is set per deployment). That's the address every client below points at. See <a href="network.html">Network settings</a>.</p>
+
+	<h2>Configuring a client for explicit proxy</h2>
+	<p>Most operating systems have one system-wide proxy setting that browsers inherit; Firefox is the common exception, with its own independent proxy setting.</p>
+	<dl>
+		<dt>Windows</dt>
+		<dd>Settings → Network &amp; Internet → Proxy → set up a manual proxy with vxsure's IP and port. Most browsers (Edge, Chrome) use this system setting automatically.</dd>
+		<dt>macOS</dt>
+		<dd>System Settings → Network → (active connection) → Details → Proxies → enable Web Proxy (HTTP) and Secure Web Proxy (HTTPS) with vxsure's IP and port.</dd>
+		<dt>Firefox (any OS)</dt>
+		<dd>Settings → Network Settings → Manual proxy configuration → enter vxsure's IP and port for HTTP; check "Also use this proxy for HTTPS" (or set it separately) unless your deployment routes HTTP and HTTPS differently.</dd>
+		<dt>Linux</dt>
+		<dd>Desktop-environment proxy settings vary; most browsers on Linux also accept the <code>http_proxy</code> / <code>https_proxy</code> environment variables for command-line tools.</dd>
+	</dl>
+	<div class="note">
+		Exact menu wording changes across OS and browser versions — search your OS/browser's current documentation for "proxy settings" if these paths don't match what you see.
+	</div>
+
+	<h2>Rolling this out to many clients</h2>
+	<p>Configuring every browser by hand doesn't scale. The standard approaches are:</p>
+	<ul>
+		<li><strong>Group Policy / MDM push</strong> — push the same manual proxy setting used above to every managed machine.</li>
+		<li><strong>A hosted PAC file or WPAD</strong> — a proxy auto-configuration file that browsers fetch and evaluate, letting you route different destinations differently, or fail over. vxsure does not generate or serve a PAC file itself; if you want this, you host the PAC file elsewhere (a web server, or a WPAD DNS/DHCP record) and point it at vxsure's Listen address as the proxy target.</li>
+		<li><strong>Transparent redirection</strong> — skip client-side configuration entirely; see <a href="wccp.html">WCCP</a>.</li>
+	</ul>
+
+	<h2>HTTPS Inspection and certificate trust</h2>
+	<p>If <a href="sslcert.html">HTTPS Inspection</a> is enabled, vxsure decrypts HTTPS traffic to inspect it and re-encrypts it with its own certificate before forwarding it to the client. Unless the client already trusts that certificate, the browser will show a certificate warning on every HTTPS site. Deploy vxsure's CA certificate to each client's trust store (again, Group Policy / MDM push is the usual way to do this at scale) before turning HTTPS Inspection on broadly — see <a href="sslcert.html">HTTPS Inspection</a> for where to get the certificate.</p>
+	<div class="warn">
+		Turning on HTTPS Inspection before clients trust the certificate breaks HTTPS browsing for everyone behind it, not just for one site. Test with one machine that already trusts the certificate before enabling it network-wide.
+	</div>
+
+	<h2>FTP clients</h2>
+	<p>An <code>ftp://</code> URL opened through a browser follows the same explicit-proxy or transparent path as HTTP/HTTPS. A standalone FTP client needs its own proxy setting, if it supports one — consult that client's documentation. See <a href="ftp.html">FTP browsing</a> for what vxsure does with FTP traffic once it arrives.</p>
+
+	<h2>Examples</h2>
+	<div class="example">
+		<h3>1 — Office LAN, explicit proxy, HTTP only for now</h3>
+		<ul>
+			<li>vxsure Listen: <code>10.0.0.5:8080</code></li>
+			<li>Access restrictions Allow entry for the LAN range: <strong>Proxy requests</strong> and <strong>HTTP requests</strong> rights on, <strong>CONNECT requests</strong> and <strong>Transparent proxying</strong> off</li>
+			<li>Each client's browser proxy setting: <code>10.0.0.5:8080</code></li>
+		</ul>
+		<p><strong>Result:</strong> plain HTTP sites load through vxsure; an HTTPS site attempt fails at the CONNECT stage until the CONNECT right is granted.</p>
+	</div>
+	<div class="example">
+		<h3>2 — No client configuration, transparent deployment</h3>
+		<ul>
+			<li>Access restrictions Allow entry for the LAN range: <strong>Transparent proxying</strong> right on, <strong>Proxy requests</strong> right off</li>
+			<li>Client browsers: no proxy configured at all — network-level redirection (see <a href="wccp.html">WCCP</a>) sends their traffic to vxsure</li>
+		</ul>
+		<p><strong>Result:</strong> users browse normally with no visible proxy setting; vxsure still applies policy because Transparent proxying is granted. If Transparent proxying were off instead, this traffic would be blocked even though nothing changed on the client.</p>
+	</div>
+
+	<h2>How to verify</h2>
+	<ol>
+		<li>From the configured client, browse to a plain HTTP test page, then open <strong>Reports → Detailed logs</strong> in the Web UI and confirm a row appears for that client's IP or username.</li>
+		<li>If nothing shows up at all, the request likely never reached vxsure — recheck the proxy address/port on the client, or the network redirection if using transparent mode, before looking at Access restrictions or Access Profiles.</li>
+		<li>If a row shows an access denial, check which right (Proxy requests, HTTP requests, CONNECT requests, Transparent proxying) is missing on the matching Access restrictions entry.</li>
+		<li>For HTTPS Inspection certificate issues, a browser certificate-warning page (rather than a vxsure Templates block page) points at the client not yet trusting vxsure's certificate.</li>
+	</ol>
+
+	<h2>See also</h2>
+	<ul>
+		<li><a href="network.html">Network settings</a></li>
+		<li><a href="access.html">Access restrictions</a></li>
+		<li><a href="wccp.html">WCCP</a></li>
+		<li><a href="sslcert.html">HTTPS Inspection</a></li>
+		<li><a href="ftp.html">FTP browsing</a></li>
+		<li><a href="first-configuration.html">First configuration</a></li>
+	</ul>
+</body>
+</html>

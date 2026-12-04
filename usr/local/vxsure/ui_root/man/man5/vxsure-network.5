@@ -1,0 +1,199 @@
+.TH vxsure-NETWORK 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-network \- Network Settings listen sockets and outbound interfaces
+.SH DESCRIPTION
+.B Network Settings
+defines two independent, unrelated lists:
+.TP
+.B Listen
+The
+.I IP:port
+sockets vxsure accepts client connections on. Nothing can reach
+vxsure at all unless a Listen entry is bound.
+.TP
+.B Interface
+Which local IP address vxsure uses as the source address when it
+opens outbound connections to origin servers. This matters on a
+multi-homed appliance (more than one network interface or ISP uplink)
+where certain traffic needs to leave from a specific IP.
+.PP
+These are infrastructure-plumbing settings, not a security control in
+themselves: Listen decides where clients can knock, and Interface
+decides which door vxsure uses to walk out. The actual decision of
+who is allowed in, and what they may do once connected, belongs to
+Access restrictions \(em which references the Listen sockets defined
+here through its own Interface match field. For example: it can grant
+the Web interface only on a loopback listener while proxy traffic uses
+a public one.
+.SH HOW IT WORKS
+.SS Listen \(em bound once, at service startup
+On service start, vxsure walks every Listen entry. An entry is
+skipped if it is disabled, or if its Port is \-1. Every remaining
+enabled entry binds a listening socket at its configured IP and Port.
+Separately, vxsure checks whether any enabled entry's IP and port
+exactly match the IP and port configured directly in the appliance's
+startup settings. If none does, one additional fallback listener is
+bound using those startup-level values \(em this fallback is extra, it
+does not replace or disable any configured entry; it only fires when
+nothing in the list already covers that address.
+.PP
+.B Sockets are bound once, at startup.
+Adding, editing, or disabling a Listen entry through the Web UI has no
+effect on already-running listeners \(em restart the service for a
+Listen change to take effect.
+.SS Interface \(em first match wins, per outbound connection
+For every outbound connection vxsure opens to an origin server, it
+walks the Interface entries top to bottom and applies the following
+gates to each one, in order:
+.IP "1." 3
+Disabled entries are skipped.
+.IP "2." 3
+Entries with no usable Source IP are skipped (see Source IP validation
+below).
+.IP "3." 3
+If this entry lists one or more Excluded Destination IP ranges and the
+connection's destination IP falls inside that list, the entry is
+skipped for this connection \(em this field excludes destinations, it
+does not restrict to them.
+.IP "4." 3
+The entry's Profiles field is tested against the connection the same
+way every other Profiles field is tested, with one addition: for
+Interface selection specifically, the match also considers the
+destination hostname and the matching service's identifier and name,
+not just the connection's own Access Profiles. A blank Profiles field
+matches every connection.
+.PP
+The first entry that survives all these gates wins; vxsure stops
+walking the list right there. From the winning entry's Source IP list,
+vxsure picks one address (rotating by client identity when more than
+one is listed) and binds the outbound connection to it. If no entry
+survives all the gates, vxsure does not set a source IP at all \(em
+the connection uses whatever the operating system's own routing would
+normally choose.
+.SS Source IP validation \(em happens once, when the entry loads
+Each comma-separated address in an Interface entry's Source IP field is
+checked, when the configuration loads, against the list of IP addresses
+actually present on the appliance itself. Any address that is not one
+of the appliance's own local addresses is silently dropped from that
+entry \(em no error is raised in the Web UI. If every address in the
+field turns out to be invalid this way, the entry ends up with an empty
+Source IP list and is skipped for every connection at runtime, exactly
+as if Source IP had been left blank.
+.PP
+.B Practical consequence:
+an IP typed into Source IP that is not actually configured on the
+appliance's network interfaces makes the entry silently become a no-op.
+There is nothing in the Web UI that flags this \(em confirm the address
+is really assigned to the appliance.
+.SH SCHEMA FIELDS
+.SS Listen entries
+.TP
+.B Enabled
+The entry binds a socket at startup only when this is TRUE and Port is
+not \-1.
+.TP
+.B Comment
+Administrator note; describe what the entry is for and the result when
+enabled, not just its on/off state.
+.TP
+.B Port
+The TCP port clients connect to. Commonly 8080. Must not be \-1, or the
+entry is skipped entirely.
+.TP
+.B IP
+The local address to bind. Blank binds every address in a dual-stack
+(IPv4 + IPv6) fashion where IPv6 is available;
+.I 0.0.0.0
+binds every IPv4 address;
+.I ::
+binds every IPv6 address; a specific address binds only that one.
+.TP
+.B Bindings
+Optional flags applied to connections accepted on this listener:
+SSL_TRANSPARENT and CAPTIVE_PORTAL are active; SSL_AUTHENTICATION and
+SSL_BRIDGE are documented options with no effect in the current build.
+.SS Interface entries
+.TP
+.B Enabled
+The entry participates in outbound source-IP selection only when TRUE.
+.TP
+.B Comment
+Administrator note.
+.TP
+.B Profiles
+Limits this entry to connections whose Access Profiles, destination
+hostname, or matching service identifier/name include one of the
+listed values. A profile prefixed with
+.B !
+applies the entry when that value is absent instead of present. Blank
+matches every connection.
+.TP
+.B Excluded Destination IPs
+One or more hyphenated address ranges (no CIDR notation). When the
+destination IP falls inside this list, the entry is skipped for that
+connection. Blank excludes nothing.
+.TP
+.B Source IP
+One or more comma-separated local addresses to bind outbound
+connections to. Only addresses actually present on the appliance are
+kept when the configuration loads; the rest are dropped silently. When
+more than one usable address remains, vxsure rotates across them by
+client identity.
+.SH EXAMPLES
+.TP
+Single proxy port for everyone
+One Listen entry, Enabled, IP blank, Port 8080. After a restart,
+vxsure accepts proxy connections on port 8080 across all addresses.
+Whether a given connection is actually let through, and with what
+rights, is then decided entirely by Access restrictions \(em Network
+Settings only opens the socket.
+.TP
+Separate management listener
+Listen entry A, Enabled, IP
+.IR 0.0.0.0 ,
+Port 8080 (for regular users); Listen entry B, Enabled, IP
+.IR 127.0.0.1 ,
+Port 8080 (for administration). After a restart, both sockets are
+open. An Access restrictions entry matching Interface
+.I 127.0.0.1:8080
+can grant the Web interface right on the loopback listener, while
+entries matching
+.I 0.0.0.0:8080
+grant proxy rights on the general-purpose one.
+.TP
+Sending specific traffic out a second IP
+An Interface entry with Profiles set to
+.IR "ALTERNATE OUTBOUND IP" ,
+Source IP
+.I 203.0.113.5
+(an address actually configured on the appliance); an Access Profiles
+entry elsewhere adds that same profile to matching connections. For
+example: a connection carrying the ALTERNATE OUTBOUND IP profile has
+its outbound connection bound to 203.0.113.5. Every other connection
+either falls through to a lower Interface entry or uses the operating
+system's normal routing.
+.TP
+Excluding a destination range from an entry
+An Interface entry with Source IP
+.IR 10.0.0.5 ,
+Excluded Destination IPs
+.IR 10.0.0.0-10.255.255.255 ,
+Profiles blank. A request to a destination inside that range skips
+this entry; a request to a destination outside it, such as
+.IR 203.0.113.10 ,
+can match this entry and bind outbound to 10.0.0.5.
+.TP
+A Source IP that isn't actually on the appliance
+An Interface entry with Source IP
+.I 198.51.100.99
+where that address is not assigned to any interface on the appliance.
+The address is dropped when the configuration loads; the entry behaves
+exactly as if Source IP were left blank, with no warning shown anywhere
+in the Web UI.
+.SH SEE ALSO
+.BR vxsure-access (5),
+.BR vxsure-startup (5),
+.BR vxsure-sslcert (5),
+.BR vxsure-wccp (5),
+.BR vxsure-logging (7),
+.BR vxsure (7)

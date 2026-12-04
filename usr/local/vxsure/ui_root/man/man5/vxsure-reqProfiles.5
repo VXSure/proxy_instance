@@ -1,0 +1,231 @@
+.TH vxsure-REQPROFILES 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-reqProfiles \- Request Types request labeling
+.SH DESCRIPTION
+.B Request Types
+labels each request with values describing how the client is talking to
+the destination \(em based on the method, protocol, host, URL path,
+headers, and upload content of the request itself. It does not block
+anything on its own; it only adds or removes labels for other sections
+(most importantly Access Profiles, but also cache and redirect handling)
+to match on.
+.PP
+Request Types only ever inspects the
+.B request
+side of a connection. It has no visibility into what the destination
+server actually sends back \(em that is the job of Response Types. This
+draws a firm line for a security administrator: Request Types can tell you
+what destination and what kind of activity a client is attempting, but it
+cannot tell you what was actually delivered, and should not be relied on
+to determine that.
+.PP
+Request Types also supports a more specific pattern that a flat
+site-category allow/deny cannot express: an entry can inspect the URL path
+of a connection already tagged by an earlier entry, and apply a narrower
+label only when a particular activity is detected within that already
+tagged destination \(em For example: distinguishing browsing and searching
+a video site from actually playing a video on it. Access Profiles can then
+allow the broad label while denying the narrower one, or the reverse.
+.SH HOW IT WORKS
+.IP "1." 3
+.B Application Signatures
+run first when this section is enabled and the request has a host, and can
+add labels before either entry list below is reached.
+.IP "2." 3
+.B Domains and Urls
+entries are tested top to bottom. Each entry is a plain substring match
+\(em not a regular expression \(em against the request's host, top-level
+domain, URL path, and (depending on Match) the referrer's host and path.
+An entry with an empty needle list, or with neither Added nor Removed
+Request Types set, is skipped outright.
+.IP "3." 3
+If a matching Domains and Urls entry has
+.B Bypass DNSBL and Categorization
+on, vxsure skips DNS Blacklist checking and website categorization for
+this connection. If more than one matching entry sets this differently,
+the last matching entry wins.
+.IP "4." 3
+.B Request Types
+entries are then tested top to bottom against the combined labels already
+on the connection plus each entry's own criteria: method, protocol,
+content type, destination port, request-body size, URL path, hostname,
+referrer, User-Agent, X-Forwarded-For, and raw request headers. Every
+non-blank criterion must fit for the entry to match.
+.IP "5." 3
+.B Every matching entry is applied \(em there is no first-match stop.
+If two entries act on the same label, whichever runs later wins.
+.IP "6." 3
+For
+.B Host Name ,
+if the regular expression does not match the full host and
+.B Smart TLD
+is on, vxsure retries the same expression against the host with its
+public suffix removed \(em letting one entry match a domain across all its
+country-code variants.
+.IP "7." 3
+For the request-body-size fields, the comparison runs opposite to what the
+labels suggest:
+.B Minimum Post Data Size
+is really an upper bound \(em a non-zero value skips the entry once the
+body is larger than it, so the entry matches only at or below the stated
+minimum.
+.B Maximum Post Data Size
+is really a lower bound \(em a non-zero value skips the entry when the
+body is smaller than it, so the entry matches only at or above the stated
+maximum. Prefer Method, Content type, and File for production rules, and
+treat the size fields as a secondary refinement.
+.IP "8." 3
+Once both lists have been walked, the connection's final Request Types
+labels are what Access Profiles (and any other consuming section) sees
+for the rest of the request's evaluation.
+.SH SCHEMA FIELDS
+.SS Global field
+.TP
+.B Enabled
+Master switch for the whole section. Off: no labels are added or removed
+here, and neither entry list is evaluated.
+.SS Domains and Urls entry
+.TP
+.B Enabled, Comment
+Standard entry controls; a disabled entry, or one with an empty needle
+list, or with neither Added nor Removed Request Types set, is skipped.
+.TP
+.B Domains and URLs
+A list of needles (comma, space, tab, newline, or semicolon separated)
+searched as plain substrings against the request's host/top-level-domain
+plus path. Not a regular expression and not a wildcard \(em do not
+include a scheme prefix or a
+.I * .
+.TP
+.B Match
+.B Host ,
+.B Referer ,
+or
+.B Both :
+which string the needles are searched against.
+.TP
+.B Added / Removed Request Types
+Labels applied when a needle matches.
+.TP
+.B Bypass DNSBL and Categorization
+When on for the last entry that matched, DNS Blacklist checking and
+categorization are skipped for this connection.
+.SS Request Types entry
+.TP
+.B Enabled, Comment, Trace Entry
+Standard entry controls; Trace Entry logs each label this entry adds or
+removes.
+.TP
+.B Request Types
+Restricts this entry to connections already carrying a matching label
+(from Application Signatures, an earlier Domains and Urls match, or an
+earlier Request Types entry). Supports
+.I !
+negation; blank ignores this gate.
+.TP
+.B Method
+An exact match (not a regular expression) against the HTTP method;
+multiple selected methods are OR'd together. Blank ignores method.
+.TP
+.B Protocol
+An exact match against the request protocol (For example: http, https,
+ftp); multiple selected values are OR'd together. Blank ignores protocol.
+.TP
+.B Content type
+A regular expression (commas act as alternation) against the request's
+Content-Type and any already-detected upload content types. Set but
+nothing to test: skipped.
+.TP
+.B Port range list
+A comma list of ports and/or hyphenated ranges against the destination
+port. Not CIDR. Blank ignores port.
+.TP
+.B Minimum / Maximum Post Data Size
+See HOW IT WORKS above for how these two fields actually compare.
+.I 0
+disables each test.
+.TP
+.B File
+A regular expression (commas act as alternation) against the URL path.
+Set but no path: skipped.
+.TP
+.B Host Name
+A regular expression against the request host; see the Smart TLD note
+above. If the connection has no host at all, the whole section does not
+run.
+.TP
+.B Smart TLD
+When on, and Host Name is set but did not match the full host, retries
+the same expression against the host with its top-level domain stripped.
+.TP
+.B Referer, User Agent, X-Forwarded-For, Request header pattern
+Regular expressions against the corresponding request header or raw
+headers. Set but header absent: skipped.
+.TP
+.B Added / Removed Request Types
+Labels applied when this entry matches; Removed runs after Added on the
+same entry.
+.SH EXAMPLES
+.TP
+Distinguishing browsing from playback on a video destination
+Domains and Urls entry: needle matching the video site's domain, Match
+Host, Added Request Types set to a broad label such as
+.I Video Site .
+Request Types entry below it: Request Types (prerequisite)
+.I Video Site ,
+File matching the internal path the site's player calls only during
+playback, Added Request Types set to a narrower label such as
+.I Video Site Playback .
+For example: any request to the video site picks up
+.I Video Site ;
+only requests whose URL path also matches the player-call pattern
+additionally pick up
+.I Video Site Playback .
+Access Profiles can then allow the broad label while denying the narrow
+one.
+.TP
+Tagging uploads for closer inspection
+Request Types entry: Method
+.B POST ,
+Content type matching multipart form data, Added Request Types
+.I upload .
+For example: any multipart POST picks up
+.I upload ,
+which a DLP or antivirus policy elsewhere can match on to scan the upload
+before it leaves the network.
+.TP
+Skipping categorization for a trusted partner domain
+Domains and Urls entry: needle for the partner's domain, Match Host,
+Bypass DNSBL and Categorization on, Added Request Types
+.I trusted\-partner .
+For example: traffic to that domain is labeled and skips DNS Blacklist and
+categorization lookups, while every other destination continues to be
+checked normally.
+.SH VERIFICATION
+.IP \(bu 2
+Turn on
+.B Trace Entry
+on the entry you expect to match, then reproduce the request; native logs
+should show the label being added or removed.
+.IP \(bu 2
+Check
+.B Reports \(-> Detailed logs
+for the Request Types recorded against that request, in case an earlier
+or later entry altered what you expected.
+.IP \(bu 2
+If an entry using Minimum or Maximum Post Data Size behaves unexpectedly,
+re-check which direction each field actually filters before assuming the
+entry is broken.
+.IP \(bu 2
+To confirm a "browse vs. specific activity" pair of entries works as
+intended, test both a plain destination request and one matching the
+specific-activity pattern, and confirm only the second picks up the
+narrower label.
+.SH SEE ALSO
+.BR vxsure-profiles (5),
+.BR vxsure-respProfiles (5),
+.BR vxsure-applicationSignatures (5),
+.BR vxsure-redirect (5),
+.BR vxsure-cache (5),
+.BR vxsure (7),
+.BR vxsure-logging (7)

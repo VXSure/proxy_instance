@@ -1,0 +1,167 @@
+.TH vxsure-PREFETCH 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-prefetch \- Prefetch content into cache ahead of client requests
+.SH DESCRIPTION
+.B Prefetch
+improves page load time by fetching linked resources (stylesheets, scripts,
+images, and similar) into cache while the main HTML page is still being
+delivered, so the browser's own follow-up requests can be served from cache
+instantly. Prefetching depends on Caching being enabled \(em a prefetched
+object that cannot be cached provides no benefit. Prefetch work runs on a
+background queue and never holds up delivery of the page itself.
+.SH HOW IT WORKS
+.IP "1." 3
+Prefetching only runs when the global
+.B Enabled
+switch is on.
+.IP "2." 3
+While an HTML response is delivered, vxsure scans it against the enabled
+.B Prefetch
+entries, top to bottom, for each element it encounters.
+.IP "3." 3
+The first entry whose Profiles, Tag name, Tag attribute, and Attribute
+pattern all match a given element wins for that element; entries below it
+are not tested against that same element (they remain available for other
+elements later on the page).
+.IP "4." 3
+A matched URL is queued unless it is already cached or the queue is full.
+.IP "5." 3
+The queued object is subject to the matching entry's Maximum file size and
+Recursion level, and to Caching's own size and freshness rules once stored.
+.IP "6." 3
+The same URL is never queued twice at once; Caching's
+.B Prefetch window
+setting additionally suppresses a repeat prefetch write for the same URL for
+a configured number of seconds, even across separate scans.
+.PP
+.B Recursion:
+prefetched HTML content is itself analyzed for further prefetchable links.
+Recursion level limits how many levels deep this goes.
+.B Setting Recursion level to 0 removes the limit entirely
+\(em links are followed indefinitely, the opposite of what the number might
+suggest. Use 0 only for deliberately open-ended recursive prefetching.
+.PP
+The
+.B Threads
+field is present in the schema but currently has no effect; do not rely on
+raising it to increase prefetch throughput.
+Manual triggering via
+.B Prefetch now,
+and some related behavior, depends on prefetch support being present in
+your build; if a manual prefetch request appears to do nothing, confirm your
+build includes it.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Off: no HTML parsing for prefetchable links happens at all.
+.TP
+.B Threads
+Configured worker count for prefetch queue processing. Currently has no
+effect.
+.TP
+.B Queue size
+Maximum URLs waiting in the prefetch queue at once. A full queue rejects
+new matches rather than replacing older ones.
+.TP
+.B Host limit
+Maximum simultaneously queued prefetches per destination host name.
+.I 0
+disables this cap.
+.SS Prefetch entry fields
+.TP
+.B Enabled
+Disabled entries are skipped. Enabled entries are tested top to bottom for
+each scanned element; the first match wins.
+.TP
+.B Comment
+Administrator note; does not affect matching.
+.TP
+.B Profiles
+Limits this entry to connections carrying one of the listed Access
+Profiles; a
+.I !
+prefix applies the entry when that Profile is absent instead. Blank
+matches every connection.
+.TP
+.B Tag name
+The HTML element name to scan for, case-insensitive. For example:
+.IR a ", " img ", " link .
+Left blank, this entry can never match.
+.TP
+.B Tag attribute
+The attribute on the matched element expected to hold a URL. For example:
+.IR href " or " src .
+.TP
+.B Attribute pattern
+A regular expression tested against the attribute's value once Tag name
+and Tag attribute match. Blank accepts any non-empty value.
+.TP
+.B Maximum file size
+Skip prefetching a matched URL if the response's declared Content-Length
+exceeds this size.
+.I 0
+disables the cap.
+.TP
+.B Recursion level
+How many levels of "prefetched page links to more prefetchable links" are
+followed.
+.I 0
+means unlimited; see HOW IT WORKS above.
+.SH EXAMPLES
+.TP
+Prefetch stylesheets and all script sources
+Entry 1: Tag name
+.I link ,
+Tag attribute
+.I href ,
+Attribute pattern
+.I \e.css$ .
+Entry 2: Tag name
+.I script ,
+Tag attribute
+.I src ,
+Attribute pattern blank.
+Stylesheet links ending in \fI.css\fR are queued via entry 1, and every
+script's src URL is queued via entry 2, for whichever entry is first to
+match a given element.
+.TP
+Prefetch only for one group of users
+Prefetch entry Profiles:
+.I STAFF ;
+an Access Profiles entry elsewhere adds
+.I STAFF
+for internal users only. Only staff connections trigger this entry's
+prefetch; other users' pages are still parsed, but nothing is queued from
+this entry for them.
+.TP
+Manually warm up a known page
+In
+.B Prefetch now ,
+enter
+.I https://intranet.example.com/ .
+For example: when the handler is available in your build, the URL is
+queued and fetched into cache immediately, so the next real visitor is
+more likely to get a cache hit on first request.
+.SH VERIFICATION
+.IP \(bu 2
+Load an HTML page twice through a client behind vxsure \(em the second
+load should show cache hits for the resources your Prefetch entries cover,
+provided Caching allows those resources to be cached.
+.IP \(bu 2
+Use
+.B Manage cached objects
+(in Caching) to search for the prefetched URLs directly.
+.IP \(bu 2
+If expected prefetches are not happening, check Queue size and Host limit
+\(em a saturated queue silently drops new matches rather than queuing them
+late.
+.IP \(bu 2
+Confirm Caching is enabled and not excluding the relevant Profiles \(em
+Prefetching queues fetches, but Caching decides whether the result is
+actually kept.
+.SH SEE ALSO
+.BR vxsure-cache (5),
+.BR vxsure-profiles (5),
+.BR vxsure (7),
+.BR vxsure-logging (7)

@@ -1,0 +1,51 @@
+.TH vxsure-SECTIONS 7 "August 2026" "vxsure" "Miscellaneous Information"
+.SH NAME
+vxsure-sections \- catalog of vxsure Web UI configuration sections
+.SH DESCRIPTION
+vxsure is configured through the Web UI at
+.BR http://vxsure.cfg/ .
+Each menu item maps to a section in
+.I sectionMaster.xml
+and a fragment under
+.IR /opt/vxsure/bin/sections/ .
+.PP
+Full HTML guides live in
+.I /usr/local/vxsure/ui_root/docs/
+(start at
+.I first-configuration.html
+for new administrators, then
+.IR index.html ).
+Process tunables live in
+.I /opt/vxsure/startup.ini
+(see
+.BR vxsure-startup (5)).
+.SH GETTING STARTED
+New administrators should follow the HTML
+.B First configuration
+guide:
+confirm the service, Listen address, a Deny-default Access Allow entry,
+a browser proxy test, one Access Profiles rule, then Detailed logs.
+.SH CORE AND TOPICS
+.BR vxsure (8),
+.BR vxsure (7),
+.BR vxsure-logging (7),
+.BR vxsure-auth (7),
+.BR vxsure-debug-headers (7),
+.BR vxsure-feeds (7),
+.BR vxsure-integrations (7),
+.BR vxsure-tools (1),
+.BR vxsure-startup (5).
+.SH MAJOR SECTIONS
+Access restrictions, Network settings, System configuration, Integrate LDAP,
+HTTPS Inspection, Proxy chain, Caching, Prefetching, Access Profiles,
+Speed Limits, Cookie filter, Header filter, Text analyzer, DNS Blacklist,
+Redirect, Content modifier, Request Types, Response Types, Time Profiler,
+Templates, Clam antivirus, SqScan, Image analyzer, DLP, ICAP, Elevated Privacy,
+WCCP, FTP browsing, Application Signatures, Categorize Web-Sites, SSqore,
+Subscription, and Suggested Profiles.
+.PP
+.SH SEE ALSO
+.IR /usr/local/vxsure/ui_root/docs/first-configuration.html ,
+.IR /usr/local/vxsure/ui_root/docs/index.html ,
+.IR /usr/local/vxsure/ui_root/docs/MANIFEST.md ,
+.BR vxsure (7)

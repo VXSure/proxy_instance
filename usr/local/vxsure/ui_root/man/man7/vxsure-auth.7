@@ -1,0 +1,198 @@
+.TH vxsure-AUTH 7 "August 2026" "vxsure" "Miscellaneous Information"
+.SH NAME
+vxsure-auth \- vxsure user authentication
+.SH DESCRIPTION
+vxsure identifies users for logging, Access Profiles, and LDAP-based
+rules. Authentication is configured mainly in
+.BR Access restrictions ,
+with directory setup in
+.BR Integrate LDAP .
+.PP
+Three mechanisms work together:
+.IP \(bu
+.B Kerberos / SSO
+(global setting in Access restrictions; browser Negotiate / Kerberos)
+.IP \(bu
+.B System authentication
+(per-entry; validates username and password through PAM and related system
+methods)
+.IP \(bu
+.B Entry username and password
+(per-entry; fixed credentials when Kerberos / SSO and System authentication
+are not used)
+.SH KERBEROS / SSO
+The Web UI label is
+.B Kerberos / SSO
+(schema key
+.IR ntlm ).
+When enabled:
+.IP \(bu
+vxsure advertises Negotiate (GSSAPI/Kerberos) to the browser when an
+Access entry requires authentication.
+.IP \(bu
+The user is signed in without typing credentials in Access Restrictions
+entries.
+.IP \(bu
+vxsure uses
+.I /usr/local/vxsure/security/HTTP.keytab
+when present (KRB5_KTNAME). Kerberos must be correctly configured on the
+appliance and in Active Directory.
+.PP
+When Kerberos / SSO is disabled, users must authenticate through System
+authentication or entry username and password.
+.PP
+Kerberos readiness is checked at startup; if the keytab is missing,
+Negotiate is not offered even when Kerberos / SSO is enabled in the UI.
+.SH SYSTEM AUTHENTICATION
+The Web UI label is
+.B System authentication
+(schema key
+.IR pamauth ).
+Enable it on an Access Restrictions entry when Kerberos / SSO is off and
+you want the browser to prompt for credentials.
+.PP
+Credentials are checked in this order for each login attempt:
+.IP 1.
+Password cache (if the username was seen recently)
+.IP 2.
+PAM (\fI/etc/pam.d/vxsure\fR; typically
+.B pam_unix
+for local users)
+.IP 3.
+LDAP bind (when Integrate LDAP is configured and the user DN was resolved)
+.PP
+Successful and failed attempts are cached to reduce load on directory
+servers. Cache size and expiry are set in
+.I startup.ini
+(\fBPASSWORD_CACHE_SIZE\fR,
+\fBPASSWORD_CACHE_EXPIRE_TIME\fR). View or clear entries under
+.B Reports \(-> Password Cache
+.SH ENTRY USERNAME AND PASSWORD
+When Kerberos / SSO is off and System authentication is off for an entry,
+fill
+.B User name
+and
+.B Password
+on that Access Restrictions entry. The browser challenge must match
+those values exactly.
+.PP
+When System authentication is on, list allowed usernames in
+.B User name
+(optional regex with pipe-separated names) and leave
+.B Password
+blank so PAM or LDAP validates the secret.
+.SH LDAP INTEGRATION
+Configure
+.B Integrate LDAP
+before using
+.B LDAP Profiles
+on Access entries or other sections:
+.IP 1.
+Add and enable at least one LDAP servers entry (host, bind, search base,
+login attribute).
+.IP 2.
+Confirm users and groups appear in LDAP Entries.
+.IP 3.
+Reference LDAP Profiles in Access Restrictions or policy entries.
+.PP
+LDAP is used to match directory users and groups to rules, and as a
+fallback authenticator after PAM when System authentication is enabled.
+.SH LDAP PROFILES ON ACCESS ENTRIES
+An Access Restrictions entry can require membership in selected LDAP
+users, groups, or OUs. The entry matches only when the client's directory
+identity (stored on the connection after lookup) matches the selected
+LDAP Profiles.
+.SH WHEN CREDENTIALS ARE REQUIRED
+An Access entry triggers an authentication challenge when:
+.IP \(bu
+Kerberos / SSO is enabled and Negotiate has not yet succeeded, or
+.IP \(bu
+System authentication is enabled on the matching entry, or
+.IP \(bu
+User name is set on the entry (with or without System authentication).
+.PP
+If none of these apply and the entry matches by IP or interface only, the
+connection may proceed without a login prompt.
+.SH USER IDENTITY WITHOUT A LOGIN PROMPT
+vxsure can assign a username without a browser prompt when:
+.IP \(bu
+Kerberos / SSO succeeds (username from Kerberos ticket)
+.IP \(bu
+An IP-to-user mapping database is configured (For example: VPN clients)
+.IP \(bu
+The entry uses fixed User name / Password and the client already supplied
+matching credentials
+.PP
+The username is recorded in Detailed logs and attached User Groups flow
+into downstream policies.
+.SH AUTHENTICATION IN THE REQUEST PIPELINE
+Authentication runs after Time Profiler and Request Types have already
+processed the request, but before Speed Limits and the content
+filters. Until authentication completes, vxsure may respond with
+HTTP 407 (proxy) or 401 (origin) and
+.B Proxy-Authenticate
+or
+.B WWW-Authenticate
+headers.
+.PP
+After success, Access Restrictions applies Access rights, Bypass flags,
+and User Groups from the matching entry.
+.SH COMMON PROBLEMS
+.TP
+.B Repeated login prompts
+Check Kerberos / SSO, SPN, and keytab; confirm clock skew with the domain
+controller. Try clearing Password Cache.
+.TP
+.B Valid user denied
+Verify the user matches an Allow list entry (when default is Deny), LDAP
+Profiles, and Interface / IP criteria. Check Detailed logs:
+filter_name
+.B access-section
+or native
+.B security:
+lines.
+.TP
+.B PAM failures
+Review
+.I /etc/pam.d/vxsure
+and system account lockout. Native log shows
+.B pam:
+with PAM error text.
+.TP
+.B LDAP failures
+Enable LDAP in LOG_LEVEL. Confirm Integrate LDAP server entries and that
+LDAP Entries lists the user.
+.SH EXAMPLES
+.TP
+Choose a mechanism
+Active Directory joined browsers: enable Kerberos / SSO after IP allow works.
+No SSO: enable System authentication on Allow entries. Single lab account:
+entry User name and Password.
+.TP
+PAM for an office range
+Allow entry matches
+.I 192.168.10.0-192.168.10.255
+(hyphen range; CIDR is not supported), System authentication on, Password
+blank so PAM validates the secret.
+.TP
+LDAP group only
+Default Access Policy Deny; Allow entry matches an LDAP Profiles group such
+as ProxyUsers so only those directory members get through.
+.SH FILES
+.TP
+.I /etc/pam.d/vxsure
+PAM stack for System authentication.
+.TP
+.I /usr/local/vxsure/security/HTTP.keytab
+Kerberos keytab for Kerberos / SSO.
+.TP
+.I /opt/vxsure/bin/sections/access.xml
+Access Restrictions section.
+.TP
+.I /opt/vxsure/bin/sections/ldap.xml
+Integrate LDAP section.
+.SH SEE ALSO
+.BR vxsure-access (5),
+.BR vxsure-ldap (5),
+.BR vxsure-logging (7),
+.BR vxsure-profiles (5)

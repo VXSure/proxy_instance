@@ -1,0 +1,153 @@
+.TH vxsure-KEYWORDS-FILTERING 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-keywords-filtering \- Text Analyzer cumulative keyword scoring
+.SH DESCRIPTION
+.B Text Analyzer
+reads the actual text content of a response body and blocks the page
+once enough matched keywords add up to a configured threshold. Unlike
+the block/allow filters elsewhere in vxsure, it does not stop at the
+first match \(em every enabled entry that matches the body contributes
+its own score to a running total for that response, and the page is
+only blocked once the total reaches the Threshold. This makes it well
+suited to catching content that no single keyword proves is a problem on
+its own, but that becomes clearly objectionable once several related
+terms appear together on the same page \(em useful for enforcing
+acceptable-use policy against gambling, adult content, extremist
+material, or other content categories that are easier to describe as a
+pattern of language than as a single blocked word.
+.SH HOW IT WORKS
+.TP
+.B MIME gate
+Text Analyzer only runs on responses whose Content-Type matches at
+least one enabled entry's Mime type; a blank Mime type on an entry
+matches the general "text" family (text, CSS, JavaScript, XML, JSON).
+If nothing matches, the response body is never buffered or scanned \(em
+this is why a binary file that happens to contain a blocked word still
+passes if its Content-Type is not a text-family type.
+.TP
+.B Buffering and evaluation
+Once at least one entry's Mime type matches, the full response body is
+buffered so it can be scanned as one piece of text. Entries are then
+walked top to bottom. For each enabled entry whose Keyword(s) regular
+expression is found anywhere in the buffered body, that entry's Score
+is added once to a running total for this response. An entry with
+Score 0, or a blank Keyword(s) field, is never applied, no matter how
+it is configured otherwise. A negative Score reduces the running total
+when it matches \(em useful for a keyword that should offset an
+otherwise-alarming score in a legitimate context. For example: a news
+article that discusses a sensitive topic responsibly.
+.TP
+.B Early exit
+Scanning stops as soon as the running total reaches Threshold \(em
+later entries are not evaluated once the page is already going to be
+blocked.
+.TP
+.B Enforcement
+If the final total is at or above Threshold, the response is blocked
+with an HTTP 451 status and the configured Template page is served in
+its place; the connection's cache entry is marked so it is never served
+from cache. Even when the matching Access entry grants Allow bypassing,
+a Text Analyzer block does not offer the user a click-through link to
+continue anyway \(em that override only applies to some other block
+reasons, not this one. If the total stays below Threshold, the response
+passes through unchanged.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Turns Text Analyzer on or off for all connections, unless the matching
+Access entry's Bypass grants Text Analyzer.
+.TP
+.B Threshold
+The minimum running total that triggers a block. A total strictly
+below this value is allowed.
+.TP
+.B Template
+The block page shown once the total reaches Threshold. Blank uses the
+built-in
+.I blocked
+template. The template receives the connection's score and threshold
+values so a custom page can display them to the user.
+.SS Entry fields
+.TP
+.B Enabled
+Disabled entries are skipped; an entry with Score 0 or a blank
+Keyword(s) field is also never applied even when enabled.
+.TP
+.B Comment
+Operator note; logged whenever the entry matches.
+.TP
+.B Profiles
+Limits the entry to connections that already carry one of these Access
+Profiles. Blank matches every connection. Prefix a profile with
+.B !
+to apply the entry only when that profile is absent. vxsure's
+built-in profile catalog includes one meant for this section
+specifically: apply it (or its negation on enforcement entries) to
+exempt a connection from scoring altogether, rather than adjusting
+every entry's Profiles field individually.
+.TP
+.B Mime type
+A regular expression against the response's Content-Type. Blank
+defaults to matching the general text family (text, CSS, JavaScript,
+XML, JSON).
+.TP
+.B Keyword(s)
+A regular expression searched for in the response body. Required; an
+entry with this field blank is skipped entirely. For example:
+.I \eb(gambling|casino)\eb
+A match adds the entry's Score once per response, no matter how many
+times the pattern actually occurs in the body.
+.TP
+.B Score
+Points added to the running total when this entry's Keyword(s) regex
+matches. 0 disables the entry. A negative value reduces the total
+instead of adding to it.
+.SH EXAMPLES
+.TP
+Block pages that combine multiple mild terms
+Threshold 100; entry A Keyword(s)
+.I gambling
+Score 40; entry B Keyword(s)
+.I casino
+Score 70. For example: neither term alone is conclusive, but a page
+mentioning both together is worth blocking. A page containing both
+terms scores 110, reaches Threshold, and is blocked with HTTP 451 and
+the configured template. A page containing only
+.I gambling
+scores 40 and is allowed through.
+.TP
+Single high-weight term
+Threshold 50; entry Keyword(s)
+.I \ebweapon\eb
+Score 100, Mime type blank. Any text-family response matching the
+regex is blocked on its own \(em one match already exceeds Threshold,
+so scanning stops immediately.
+.TP
+Scope enforcement to one group
+Entry Profiles
+.IR Students ,
+Keyword(s)
+.IR weapon ,
+Score 80; Threshold 50. Connections without the Students profile skip
+this entry entirely; student connections whose response body contains
+.I weapon
+are blocked.
+.TP
+Non-text responses are never scanned
+Entry Mime type
+.IR text ,
+Keyword(s)
+.IR badword ,
+Score 100. An
+.I image/png
+response never matches the Mime type regex, is never buffered for
+scanning, and passes through \(em even if the raw binary data happened
+to contain the byte sequence for that word.
+.SH SEE ALSO
+.BR vxsure-access (5),
+.BR vxsure-header-filtering (5),
+.BR vxsure-cookies-filtering (5),
+.BR vxsure-dlp (5),
+.BR vxsure-logging (7),
+.BR vxsure (7)

@@ -1,0 +1,175 @@
+.TH vxsure-SSLCERT 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-sslcert \- HTTPS Inspection section
+.SH DESCRIPTION
+.B HTTPS Inspection
+lets vxsure see what is actually happening inside encrypted traffic.
+Most phishing, malware delivery, and data exfiltration today travels over
+HTTPS, so a proxy that only sees an opaque CONNECT tunnel is blind to it
+\(em this section controls whether and how vxsure decrypts that
+traffic for inspection (Deep Scan), and how strictly it validates the
+destination site's SSL certificate before doing so.
+.PP
+Deep Scan works by terminating the client's TLS connection at vxsure
+\(em presenting a certificate signed by vxsure's own root CA \(em and
+separately connecting to the real destination and validating its
+certificate there, so the decrypted HTTP traffic in between can pass
+through every other filtering and inspection section normally. This
+requires a valid root CA certificate loaded from this appliance's
+activation; until that is in place, HTTPS Inspection has no active policy
+and every CONNECT is tunneled untouched.
+.PP
+By default, general web traffic should be fully verified and fully
+inspected. The realistic exception is internal or development
+infrastructure whose certificates are self-signed, whose issuing chain is
+incomplete, or that is simply expired \(em common on internal dev/staging
+servers never meant to face the public internet. Rather than relaxing
+verification globally, scope these relaxations to the specific traffic
+that needs them, ideally via a Request Type built for those internal
+hosts.
+.SH HOW IT WORKS
+.TP
+.B First match wins
+On every CONNECT, vxsure checks the Inspection Policies entries top to
+bottom and applies the first enabled entry whose Profiles field matches
+the connection \(em this is first-match-wins, not cumulative like Access
+Profiles.
+.TP
+.B DeepScan off
+The CONNECT is forwarded as an untouched tunnel; none of that entry's
+certificate-verification settings apply, because there is no destination
+certificate to validate in a pure tunnel.
+.TP
+.B DeepScan on
+vxsure completes a TLS handshake with the client using a certificate
+signed by its own root CA, and separately connects to the real
+destination to retrieve and validate its own certificate.
+.TP
+.B Destination validation
+Before any decrypted content is passed through, vxsure validates the
+destination's certificate against the matching entry's checks: whether a
+certificate was presented at all, how severe an error the chain is
+allowed to have, and whether a hostname or IP mismatch specifically
+should block. A destination that fails validation is blocked rather than
+silently decrypted and passed through.
+.TP
+.B Acceptable Errors is an ordered list
+Strictest first. Selecting a level tolerates that error and every error
+listed above it in strictness, but not anything listed below it. "No
+error at all" is the strictest setting: only a fully valid certificate
+chain passes.
+.TP
+.B Domain mismatch is gated separately
+Even if the chosen error level would otherwise tolerate a hostname or IP
+mismatch, Block domain mismatch independently controls whether that
+mismatch blocks the connection \(em letting an internal host's incomplete
+chain be tolerated while its name is still required to match.
+.SH SCHEMA FIELDS
+.SS Global field
+.TP
+.B Enabled
+Master switch for the whole section. Off: no Inspection Policies entry is
+ever applied and Deep Scan never activates; all HTTPS is tunneled
+untouched. On: policies only take effect once the root CA setup itself
+has succeeded.
+.SS Inspection Policies entry fields
+.TP
+.B Enabled
+Disabled entries are skipped; the first enabled entry whose Profiles
+match wins for each CONNECT.
+.TP
+.B Comment
+An operator note only; not used in SSL verification logging.
+.TP
+.B Profiles
+Restricts this entry to connections that already carry one of the listed
+Access Profiles. Blank matches every connection. A \fI!\fR-prefixed value
+skips the entry when that profile is present.
+.TP
+.B DeepScan
+When on, vxsure performs the client-side TLS handshake and decrypts
+HTTP for inspection. When off, the CONNECT is tunneled without
+decrypting, and this entry's certificate-verification fields have no
+effect. Leave off for protocols that ride on TLS but are not actually
+HTTP \(em For example: : file-sync clients, version-control clients, and
+remote-access tools that break when forced through interception.
+.TP
+.B Block Access to Sites that do not have an SSL Certificate
+On by default: blocks the connection if the destination presents no
+certificate at all, a common sign of a misconfigured or spoofed
+endpoint. Off allows such connections to continue.
+.TP
+.B Acceptable Errors in SSL Verification
+The most severe certificate-verification error this entry will still
+tolerate on the destination's certificate, from an ordered list running
+from "no error at all" (strictest) through progressively more tolerant
+conditions such as an incomplete local certificate chain, a self-signed
+certificate, or an expired certificate. Choosing a level tolerates that
+condition and everything above it in strictness; anything below it still
+blocks.
+.TP
+.B Block domain mismatch in the web-site SSL certificate
+On by default: a hostname or IP-address mismatch on the destination's
+certificate blocks the connection regardless of the Acceptable Errors
+setting. Off allows a mismatch through even if it would otherwise exceed
+the chosen error level.
+.SS Setup entry fields
+.TP
+.B Enabled, Comment, Proxy Host, Encrypted Password, SSL Cache Store Size
+Present for operator reference, but the passphrase that actually unlocks
+and loads the root CA comes from this appliance's activation, not from
+any entry here, and the cache-size field does not currently change how
+the outbound SSL session cache sizes itself. Treat this subsection as
+informational; manage the root CA passphrase through activation and
+certificate files through SSL Certs/Cache instead.
+.SS SSL Certs/Cache
+Download, upload, or refresh the root CA certificate files, and view the
+current SSL session and context cache. Install the root CA's public
+certificate on every client that should trust this appliance's Deep Scan.
+.SH EXAMPLES
+.TP
+Inspecting general web browsing by default
+Inspection Policies entry: Profiles blank (matches everyone), DeepScan
+on, Acceptable Errors set strict, Block domain mismatch on. With a valid
+root CA loaded and clients configured to trust it, ordinary web browsing
+is decrypted, validated strictly, and passed through the normal filtering
+pipeline. This entry should sit last, as the default outcome for anything
+not matched above it.
+.TP
+Tunneling a non-HTTP protocol that happens to use TLS
+Entry A (above the default): Profiles set to a label for known non-HTTP
+applications, DeepScan off. Entry B (default, below): Profiles blank,
+DeepScan on. A sync client or remote-access tool tagged with that profile
+is tunneled untouched; every other HTTPS connection still falls through
+to entry B and is inspected normally.
+.TP
+Scoped relaxation for internal development servers
+Entry, above the default: Profiles set to a label applied only to known
+internal/development hosts, DeepScan on, Acceptable Errors relaxed enough
+to tolerate a self-signed certificate or an incomplete local chain, Block
+domain mismatch left on. Internal staging servers with a self-signed or
+incompletely-chained certificate pass through Deep Scan without a
+certificate block, while Block domain mismatch staying on still catches a
+genuine hostname mismatch even on this relaxed entry.
+.SH HOW TO VERIFY
+.IP \(bu 2
+CONNECT to an ordinary HTTPS site and confirm filters expecting decrypted
+content (such as antivirus scanning) actually see it when the matching
+entry's DeepScan is on.
+.IP \(bu 2
+Confirm a destination with a genuinely broken certificate is blocked
+under the strict default entry, and only passes through when routed to
+an entry deliberately relaxed for it.
+.IP \(bu 2
+Check Reports \(-> Detailed logs to confirm which Inspection Policies
+entry matched and what certificate-verification outcome it recorded.
+.IP \(bu 2
+After uploading a new root CA or corporate trusted-CA certificate, use
+SSL Certs/Cache to refresh the cache so the change takes effect without
+waiting for existing cached entries to expire.
+.SH SEE ALSO
+.BR vxsure-profiles (5),
+.BR vxsure-access (5),
+.BR vxsure-reqProfiles (5),
+.BR vxsure (7),
+.BR vxsure-logging (7)

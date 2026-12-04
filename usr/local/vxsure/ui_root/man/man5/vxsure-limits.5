@@ -1,0 +1,173 @@
+.TH vxsure-LIMITS 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-limits \- Speed Limits bandwidth, request, and transfer caps
+.SH DESCRIPTION
+.B Speed Limits
+shares bandwidth fairly and stops any single user or profile from
+consuming too much capacity. It constrains download speed, upload
+speed, request counts, and total transfer volume, scoped to whichever
+connections a given entry's Profiles field matches.
+.PP
+Unlike Access restrictions (first-match-wins) or System configuration's
+Compression and buffering policies (also first-match-wins), Speed
+Limits is
+.B cumulative
+\(em every enabled entry whose Profiles condition is satisfied applies
+to the connection, not just the first one. When several entries match
+the same connection, their effects combine.
+.SH HOW IT WORKS
+.TP
+.B Master switch
+The section-wide Enabled switch gates everything: off, no caps or rates
+are enforced anywhere.
+.TP
+.B Cumulative evaluation
+For each connection and each request, every enabled entry whose
+Profiles condition matches (present, or absent when written with
+.BR ! ;
+blank matches everything) is evaluated \(em there is no first-match-and-stop
+here.
+.TP
+.B Request limit
+Each matching entry counts requests toward its own limit since the last
+counter reset (roughly every 10 seconds). The moment any one matching
+entry's request count exceeds its Request limit, the connection is
+blocked with HTTP 429 and that entry's Template block page (or the
+default block page if Template is blank).
+.TP
+.B Transfer limits
+Each matching entry counts bytes transferred since the last reset.
+Once any matching entry's remaining allowance for a direction reaches
+zero, further transfer in that direction on connections matching that
+entry is blocked. When several entries match, the tightest
+(soonest-to-exhaust) cap among them governs.
+.TP
+.B Download rate
+Each matching entry with a non-zero rate throttles downloads for the
+connection. When several entries match with different non-zero rates,
+the lowest rate wins.
+.TP
+.B Adjust Transfer Limits flags
+.RS
+.IP \(bu 2
+.B Limit cache transfers
+\(em this entry's limits also count content served from cache, not
+just fresh downloads.
+.IP \(bu 2
+.B Per-request limit
+\(em this entry's transfer limit is enforced per individual request
+rather than accumulated across the life of the connection, so each
+request gets its own full allowance.
+.IP \(bu 2
+.B Group limit
+\(em this entry's transfer allowance (particularly its rate) is shared
+across all connections currently matching it, rather than each
+connection getting its own separate allowance.
+.RE
+.TP
+.B Counter lifecycle
+After a connection completes, byte and request counters for every
+entry that matched it are incremented (unless Per-request limit or a
+cache exclusion applies to that entry); all counters clear together on
+the periodic reset.
+.PP
+.B Action does nothing.
+Each entry has an Action field (Allow / Deny) and it is saved with your
+configuration, but it has no effect on enforcement. Speed Limits only
+ever blocks a connection because a numeric cap was exceeded \(em never
+because of this field. Use Profiles, not Action, to control which
+entries a connection matches.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Turns the whole Speed Limits subsystem on or off. Off means no entry,
+however configured, enforces anything.
+.SS Entry fields
+.TP
+.B Enabled
+Disabled entries are skipped entirely; they neither count nor enforce
+anything.
+.TP
+.B Comment
+Administrator note; not used as the block reason shown to users.
+.TP
+.B Profiles
+Limits this entry to connections carrying (or, with
+.BR ! ,
+not carrying) the listed Access Profiles. Blank matches every
+connection. Typical profile names offered as suggestions here are
+.I RESTRICTED DOWNLOAD TRANSFER RATES
+and
+.IR "RESTRICTED UPLOAD TRANSFER RATES" .
+.TP
+.B Action
+Allow or Deny; stored in configuration but not evaluated at enforcement
+time.
+.TP
+.B Template
+Block page shown when this entry's Request limit is exceeded. Blank
+uses the default
+.I blocked
+template. Download/upload transfer overruns always use the default
+block page regardless of this field.
+.TP
+.B Download transfer limit
+Maximum download bytes counted against this entry since the last
+counter reset (roughly 10 seconds). 0 means this entry imposes no
+download cap.
+.TP
+.B Upload transfer limit
+Maximum upload bytes counted against this entry since the last counter
+reset. 0 means this entry imposes no upload cap.
+.TP
+.B Request limit
+Maximum requests counted against this entry since the last counter
+reset. 0 means unlimited. Exceeding it returns HTTP 429.
+.TP
+.B Download rate
+Throttle in bytes per second for connections matching this entry. 0
+means this entry imposes no rate limit. When multiple entries match,
+the lowest non-zero rate applies.
+.TP
+.B Adjust Transfer Limits
+One or more of Limit cache transfers, Per-request limit, Group limit.
+.SH EXAMPLES
+.TP
+Guest download cap and throttle
+Profiles
+.IR Guest ;
+Download transfer limit 50M; Download rate 512000 (bytes/sec).
+Connections carrying the Guest profile are throttled to roughly 500
+KB/s and stop receiving further data once 50 MB has been transferred
+within the current counter window. Connections without the Guest
+profile are unaffected.
+.TP
+Request flood cap
+Request limit 100; Template
+.IR too-many-requests .
+Once a matching connection has made 100 counted requests within the
+reset window, its next request receives HTTP 429 and the
+.I too-many-requests
+block page.
+.TP
+Per-request cap instead of a shared window
+Download transfer limit 5M; Adjust Transfer Limits: Per-request limit.
+Each individual request on a matching connection may transfer up to 5
+MB \(em every request effectively gets its own fresh 5 MB, rather than
+the connection sharing one 5 MB budget across all its requests.
+.TP
+Two matching entries tighten together
+Entry A \(em Profiles
+.IR Guest ,
+Download rate 1M/sec. Entry B \(em Profiles
+.IR Guest ,
+Download rate 256K/sec. Both entries match the same connection; the
+lower of the two rates, 256 KB/sec, is what actually applies. If both
+entries also set byte caps, the tighter remaining allowance governs.
+.SH SEE ALSO
+.BR vxsure-access (5),
+.BR vxsure-profiles (5),
+.BR vxsure-cache (5),
+.BR vxsure-logging (7),
+.BR vxsure (7)

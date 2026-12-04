@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Content Signatures</title>
+	<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+	<nav class="top"><a href="index.html">Documentation</a> · <a href="respProfiles.html">Response Types</a> · <a href="dlp.html">DLP</a></nav>
+	<h1>Content Signatures</h1>
+	<p>The <strong>Content Signatures</strong> section (<code>vxsure-contentSignatures(5)</code>) maintains vxsure's MIME-type detection database and lets you catalog MIME types, file extensions, and category names for reuse elsewhere in the product — most notably as autocomplete suggestions in DLP and profile-related fields. Live, request-time labelling of traffic by MIME type is handled by <a href="respProfiles.html">Response Types</a> instead.</p>
+	<div class="note">
+		Custom entries are merged into the underlying signature database alongside the vendor entries. These entries still appear as autocomplete suggestions in DLP and other pickers even though they are not applied to live traffic in the current build.
+	</div>
+
+	<h2>Core mechanics</h2>
+
+	<h3>What runs at runtime today</h3>
+	<ol>
+		<li>On configuration load, and on the scheduled update cycle, vxsure may download the vendor's content-signature database and reload it, merging in any custom entries you've added here.</li>
+		<li>Custom entries you add or edit in the Web UI are saved to the underlying signature database alongside the vendor entries.</li>
+		<li>The MIME-detection library this section maintains is used for body-type detection wherever vxsure needs it — including DLP and general logging.</li>
+		<li>The signature-matching step itself — checking a live response against these entries and applying their values — is <strong>not implemented in the current build</strong>. List entries here do not add or remove anything from a connection at request time.</li>
+	</ol>
+	<div class="warn">
+		For live response labelling by MIME or extension, use <a href="respProfiles.html">Response Types</a>. Content Signatures entries still matter for database maintenance, autocomplete in other sections (For example: DLP), and MIME-detection setup.
+	</div>
+
+	<h3>Global Enabled</h3>
+	<p>When off, the signature database is not downloaded or reloaded, and MIME-detection library setup does not run. Entries you've added are always saved regardless of this setting.</p>
+
+	<h3>Subsections</h3>
+	<dl>
+		<dt>Content Signatures List</dt>
+		<dd>MIME regex entries plus signature values to add. Stored in config; not applied on connections at request time today.</dd>
+		<dt>Content Categories List</dt>
+		<dd>Category names for autocomplete and grouping in Content Signatures entries.</dd>
+		<dt>Content File Extensions</dt>
+		<dd>Extension regex entries plus extension values. Signature matching against live traffic is not implemented for this list either.</dd>
+	</dl>
+
+	<h3>Legacy UI options</h3>
+	<p>Selectors such as <strong>Transfer Encoding Chunk</strong>, <strong>multi-part byte-range</strong>, and <strong>Trace Entry</strong> under Content Signatures are not wired to anything in this section and have no effect here (the same labels on Response Types do affect matching).</p>
+
+	<h2>Examples</h2>
+	<div class="example">
+		<h3>Maintain a custom MIME entry for DLP autocomplete</h3>
+		<ul>
+			<li>Content Signatures List entry: Mime type <code>^application/x-custom</code>, Added Content Signatures <code>CustomApp</code></li>
+		</ul>
+		<p><strong>Result:</strong> the value <code>CustomApp</code> becomes available as an autocomplete suggestion when configuring DLP or profile fields elsewhere. No connection is automatically tagged <code>CustomApp</code> — this entry is a naming aid only. If live traffic must actually be tagged for policy, add the equivalent entry under <a href="respProfiles.html">Response Types</a> instead.</p>
+	</div>
+	<div class="example">
+		<h3>Policy on detected downloads (use Response Types)</h3>
+		<ul>
+			<li>Response Types: Content type <code>^application/zip</code>, Added Response Types <code>archive-download</code></li>
+		</ul>
+		<p><strong>Result:</strong> live traffic is tagged using the response's Content-Type header and the detected body type; Access Profiles can match <code>archive-download</code>.</p>
+	</div>
+
+	<h2>How to verify</h2>
+	<ol>
+		<li>Check the Web UI's module status or statistics view for the content-signature database's load or download status.</li>
+		<li>After adding or editing entries here, confirm the underlying signature database has updated (the Web UI's status view reflects the current load state).</li>
+		<li>For live tagging, verify it under Response Types in Detailed logs — this section produces no per-request log entries of its own.</li>
+	</ol>
+
+	<h2>See also</h2>
+	<ul>
+		<li><a href="respProfiles.html">Response Types</a></li>
+		<li><a href="dlp.html">DLP</a></li>
+		<li><a href="applicationSignatures.html">Application Signatures</a></li>
+		<li><a href="feeds.html">Cloud / categorisation feeds</a></li>
+		<li><a href="logging.html">Logging and troubleshooting</a></li>
+	</ul>
+	<p>CLI: <code>man vxsure-contentSignatures</code></p>
+</body>
+</html>

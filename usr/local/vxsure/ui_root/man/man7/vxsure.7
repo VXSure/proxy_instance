@@ -1,0 +1,134 @@
+.TH vxsure 7 "August 2026" "vxsure" "Miscellaneous Information"
+.SH NAME
+vxsure \- vxsure architecture and request pipeline
+.SH DESCRIPTION
+vxsure sits between client browsers and the Internet (or upstream
+proxies). Each client connection is handled by a worker thread that reads
+one HTTP transaction at a time (or a CONNECT tunnel), runs it through
+policy modules, and either delivers a response or blocks the request.
+.PP
+Configuration is split into
+.I sections
+in the Web UI (For example: Access restrictions, Access Profiles, Caching).
+Each section contributes XML policy entries. At runtime vxsure loads
+the merged
+.I config.xml
+and evaluates matching entries during the request pipeline.
+.SH GETTING STARTED
+New administrators should open the HTML guide
+.I /usr/local/vxsure/ui_root/docs/first-configuration.html
+for a short path: service check, Listen, Deny-default Access Allow entry,
+browser test, one Access Profiles rule, then Detailed logs.
+.SH HIGH-LEVEL FLOW
+The HTML guide
+.I architecture.html
+lists Web UI section titles in the order vxsure calls them.
+For a normal proxied web request that order is:
+.IP 1.
+Network settings (already listening).
+.IP 2.
+Read the request. Unsafe or internal destinations stop with Templates.
+.IP 3.
+Unless the Host is the Web UI
+.RB ( vxsure.cfg ):
+Time Profiler, Application Signatures, Request Types, Categorize
+Web-Sites, then SSqore if the site is still uncategorized. These attach
+labels; they do not block.
+.IP 4.
+Access Profiles remembers Allow or Deny and does not block yet.
+.IP 5.
+Access restrictions (Integrate LDAP if configured): login challenge,
+refuse, or grant HTTP / HTTPS / Bypass rights and User-Groups.
+.IP 6.
+Speed Limits. System configuration may hold a large upload.
+.IP 7.
+Content modifier, External applications, ICAP, HTTPS Inspection
+(request-modify).
+.IP 8.
+HTTPS or HTTP, not both. HTTPS: Access restrictions CONNECT right,
+System configuration CONNECT ports, optional HTTPS Inspection (decrypt
+and restart at step 2). HTTP: Access restrictions HTTP rights, then
+Redirect (first match can end with a 302).
+.IP 9.
+Access Profiles now enforces Deny (Templates).
+.IP 10.
+If there is an upload body: Clam antivirus, SqScan, Image analyzer, DLP
+(Templates on deny). DLP inspects uploads only.
+.IP 11.
+Caching, DNS Blacklist, Proxy chain.
+.IP 12.
+Header filter, Cookie filter, Elevated Privacy (headers to the origin).
+Response Types, then the downloaded body: Access Profiles, SqScan, Clam
+antivirus, Image analyzer, Text analyzer, ICAP (Templates on deny).
+Prefetching or FTP browsing, then the page is sent to the browser.
+.PP
+When
+.B Send Debugging Headers To
+is enabled in System configuration, policy and identity headers built
+up during processing are added on the way to the client and/or server
+(see
+.BR vxsure-debug-headers (7)).
+.PP
+Management requests to
+.B http://vxsure.cfg/
+skip Time Profiler, Request Types, Application Signatures,
+Categorize Web-Sites, SSqore, and Access Profiles.
+Access restrictions still runs; the Web UI is then served so
+administrators are not locked out by content policy.
+.SH PROFILES AND OTHER CONNECTION VALUES
+Many sections do not decide allow or deny by themselves. Instead they
+add or remove
+.I profiles
+and other named values on the connection (Request Types, Response
+Types, Time Profiler windows, Application Signatures, categories).
+Access Profiles and downstream filters then match on those values.
+.PP
+Think of a profile, request type, response type, signature, or
+category as a label attached to a connection that later policy entries
+can require or exclude.
+.SH POLICY MATCHING STYLES
+Different sections use different matching rules:
+.TP
+.B Dual allow/deny lists
+Access restrictions, Cookie filter, Header filter: two lists; order depends
+on the section default policy (see
+.BR vxsure-access (5)).
+.TP
+.B First match
+Clam antivirus, HTTPS Inspection, Redirect, DNS Blacklist block policies,
+and several scanner modules: top-down; first matching entry wins.
+.TP
+.B All matches
+Access Profiles (secondary), Speed Limits, Content modifier, Application
+Signatures: every matching entry can contribute; limits accumulate or
+the last profile action applies depending on the section.
+.TP
+.B Groups
+Menu groups (Accelerators, Real time content security, Restriction Policies)
+contain no policy lists of their own; configure their child sections.
+.SH BYPASS
+Access entries can grant
+.I Bypass
+rights for specific features
+(headers, cookies, redirect, rewrite, forward, text analyzer, DNS Blacklist,
+antivirus, ICAP, DLP). Prefer Access restrictions Bypass for trusted roles.
+That is separate from Access Profiles temporary bypass
+.RB ( Allow\ bypassing ).
+.SH FILES
+.TP
+.I /usr/local/vxsure/security/policies/config.xml
+Active merged policy.
+.TP
+.I /opt/vxsure/bin/sections/
+Per-section XML fragments used when rebuilding configuration.
+.TP
+.I /usr/local/vxsure/ui_root/docs/first-configuration.html
+New-administrator setup path (HTML).
+.SH SEE ALSO
+.BR vxsure (8),
+.BR vxsure-sections (7),
+.BR vxsure-access (5),
+.BR vxsure-profiles (5),
+.BR vxsure-network (5),
+.BR vxsure-debug-headers (7),
+.BR vxsure-logging (7)

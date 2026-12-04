@@ -1,0 +1,99 @@
+.TH vxsure 8 "August 2026" "vxsure" "System Administration"
+.SH NAME
+vxsure \- vxsure Secure Web Gateway proxy daemon
+.SH SYNOPSIS
+.B vxsure
+[\fB\-f\fR]
+.br
+.B vxsure
+\fB\-v\fR
+.br
+.B /etc/init.d/vxsure
+{\fIstart|stop|restart|status|foreground\fR}
+.SH DESCRIPTION
+vxsure is the main proxy daemon for the Secure Web Gateway appliance.
+It accepts HTTP, HTTPS (CONNECT), and FTP client connections, applies
+policies from the Web UI configuration, and forwards allowed traffic to
+origin servers or upstream proxies.
+.PP
+On a typical appliance install the daemon runs as user
+.BR vxs ,
+is started by
+.BR systemd
+via
+.BR /etc/init.d/vxsure ,
+and reads startup settings from
+.BR /opt/vxsure/startup.ini
+and
+.BR /opt/vxsure/setup.ini .
+Policy XML is stored under
+.BR /usr/local/vxsure/security/policies/ .
+.SH OPTIONS
+.TP
+.B \-f
+Run in the foreground instead of daemonizing.
+Useful for debugging and for container deployments.
+.TP
+.B \-v
+Print the build version and exit.
+.SH SERVICE CONTROL
+The init script supports:
+.TP
+.B start
+Start vxsure if it is not already running.
+.TP
+.B stop
+Stop all vxsure processes and remove the PID file.
+.TP
+.B restart
+Stop, then start.
+.TP
+.B status
+Report whether the process is healthy and show basic resource use.
+.TP
+.B foreground
+Start with
+.B \-f
+(does not double-fork).
+.PP
+Example:
+.PP
+.RS
+/etc/init.d/vxsure status
+.RE
+.SH FILES
+.TP
+.I /opt/vxsure/bin/vxsure
+Daemon binary.
+.TP
+.I /var/run/vxsure/vxsure.pid
+Process ID file.
+.TP
+.I /usr/local/vxsure/security/policies/config.xml
+Merged runtime configuration.
+.TP
+.I /opt/vxsure/startup.ini
+Startup tunables (listen address, threads, log levels, and similar).
+.TP
+.I /opt/vxsure/setup.ini
+Path layout and appliance directory names.
+.TP
+.I /usr/local/vxsure/ui_root/
+Web UI and documentation files.
+.TP
+.I /var/log/vxsure/
+Log directories (native, extended, config, performance, and others).
+.TP
+.I /etc/systemd/system/vxsure.service
+systemd unit (calls the init script).
+.SH WEB UI
+Administrators configure vxsure in the browser at
+.BR http://vxsure.cfg/ .
+HTML documentation is served from
+.I /usr/local/vxsure/ui_root/docs/
+.SH SEE ALSO
+.BR vxsure (7),
+.BR vxsure-sections (7),
+.BR vxsure-access (5),
+.BR vxsure-startup (5),
+.BR vxsure-logging (7)

@@ -1,0 +1,65 @@
+.TH vxsure-SUBSCRIPTION 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-subscription \- Subscription and activation
+.SH DESCRIPTION
+.B Subscription
+is a Web UI application for license status and activation key upload.
+It does not carry a policy list of entries the way most sections do
+\(em it controls whether the appliance currently considers its
+subscription valid, and, through that, whether certain
+signature\-driven labeling and background update features keep
+running.
+.PP
+An expired subscription is
+.B not
+the same as an Access restrictions denial. Users can continue browsing
+while a subscription is expired; what stops is specifically the
+signature\-dependent labeling and update paths described below, plus an
+occasional interruption.
+.SH FEATURES
+.TP
+.B License view
+Current subscription information (also under Reports
+\(-> License/Users Info).
+.TP
+.B Activation key upload
+Upload a renewal key when entitled; validated and applied by the
+appliance's own security handling.
+.SH RUNTIME EFFECTS
+.IP 1. 3
+On every request, vxsure re\-checks subscription validity and marks
+the connection valid or expired for that request \(em a per\-request
+check, not a one\-time state set at startup.
+.IP 2. 3
+While a connection is marked expired, Application Signatures does not
+run at all for it: no signature is evaluated or attached, and this is
+recorded in the security log against filter
+.IR subscription .
+.IP 3. 3
+Header filter is also skipped entirely for a connection marked
+expired: no header\-filtering entry is evaluated, allow or deny, while
+the subscription is invalid.
+.IP 4. 3
+At certain points during processing, an expired subscription can
+occasionally interrupt a request with a renewal notice instead of the
+normal response (this can also interrupt Image analyzer processing) \(em
+this is not a permanent block; browsing continues normally in between.
+.IP 5. 3
+Background subscription accounting runs independently of any single
+request: it refreshes entitlement status and drives scheduled update
+jobs for application signatures, content signatures, categorization
+feeds, and trusted certificate updates.
+.SH EXAMPLES
+.TP
+Renewal
+Upload the new activation key, wait for the subscription to refresh.
+Once License/Users Info shows valid dates again, Application
+Signatures and Header filter both resume normally on new connections.
+.SH SEE ALSO
+.BR vxsure (8),
+.BR vxsure-applicationSignatures (5),
+.BR vxsure-header-filtering (5),
+.BR vxsure-feeds (7),
+.BR vxsure-tools (1),
+.BR vxsure (7),
+.BR vxsure-logging (7)

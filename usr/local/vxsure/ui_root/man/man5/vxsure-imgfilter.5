@@ -1,0 +1,114 @@
+.TH vxsure-IMGFILTER 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-imgfilter \- Image Analyzer content scoring
+.SH DESCRIPTION
+.B Image Analyzer
+scores image content in both downloads and uploads and blocks or flags
+images the scoring engine considers inappropriate. It exists to keep
+unwanted image content (For example: adult material) off the network \(em
+useful both for blocking what users download and for stopping the same
+kind of content from being uploaded through the proxy.
+.PP
+Blocked images are normally replaced with a template \(em by default, a
+plain checkered placeholder image.
+.SH HOW IT WORKS
+.TP
+.B Master switch and engine readiness
+If Enabled is off, image scanning is skipped entirely. If on, scanning
+also requires the scoring engine to have initialized successfully.
+.TP
+.B MIME and size gates
+Only response or upload parts whose MIME type starts with
+.I image/
+are candidates. Images smaller than 50\(mu50 pixels in either dimension
+are skipped.
+.TP
+.B First match wins
+For each candidate image, enabled entries are walked top to bottom. The
+first entry whose Profiles field matches the connection sets the
+Threshold, Bypass, Debug, and Template that apply to this image \(em
+entries below it are not evaluated for this image.
+.TP
+.B Bypass
+If the matching entry's Bypass Image Scanning is on, the image is not
+buffered or scored at all for that connection.
+.TP
+.B Scoring
+Otherwise the engine scores the image. The scale runs roughly from
+\-10 (unlikely to be inappropriate) to 0 (very likely) \(em a lower
+Threshold is stricter, a higher one more permissive.
+.TP
+.B Decision
+If the score is at or above the entry's Threshold, the image is treated
+as a match. On a response (download) with Debug on, the image is
+blurred and annotated with its score in place \(em the connection is
+still recorded as blocked, but the visitor sees the annotated image
+rather than the block template; this is meant for tuning thresholds,
+not production use. Otherwise the image is replaced with the block
+template: the matching entry's own Template, then the section's Default
+template, then the built-in checkered placeholder, whichever is first
+non-blank. Below Threshold, the image is delivered unchanged.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Master switch; requires the scoring engine to initialize successfully.
+.TP
+.B Default template
+Fallback template used when a matching entry's own Template is blank.
+If also blank, the built-in checkered placeholder is used.
+.SS Policy entry fields
+.TP
+.B Profiles
+Limits this entry to connections that carry at least one of the listed
+Access Profiles; blank matches every connection. The first entry (top to
+bottom) whose Profiles match sets Threshold, Bypass, Debug, and Template
+for that image.
+.TP
+.B Threshold
+The image is blocked when the engine's score is at or above this value.
+Scale runs roughly \-10 (unlikely inappropriate) through 0 (very
+likely). For example: a Threshold of
+.I \-2
+blocks less aggressively than a Threshold of
+.IR 0 .
+.TP
+.B Bypass Image Scanning
+When on, matching connections skip buffering and scoring entirely for
+this entry.
+.TP
+.B Debug
+When on, a scored-and-blocked response image is blurred and annotated
+in place instead of being replaced with the block template. Has no
+equivalent effect on the upload path, which always uses the block
+template.
+.TP
+.B Template
+Replacement image shown when this entry matches and the score is at or
+above Threshold. Blank falls through to Default template, then the
+built-in checkered placeholder.
+.SH EXAMPLES
+.TP
+Block for a monitored group
+Profiles STUDENTS, Threshold 0, Template checkeredgif. Images in
+responses or uploads on connections carrying the STUDENTS profile that
+score 0 or higher are replaced with the checkered template.
+.TP
+Exempt a trusted group, score everyone else
+Entry A (top): Profiles STAFF, Bypass Image Scanning on. Entry B:
+Profiles blank, Threshold \-2. Connections carrying STAFF skip image
+analysis entirely; every other connection is scored against a Threshold
+of \-2.
+.TP
+Tuning a threshold with Debug mode
+Debug on, Threshold \-5. Borderline response images (score at or above
+\-5) are blurred with the score annotated on the image rather than
+replaced outright \(em useful for watching what the engine is scoring
+before committing to a stricter Threshold. The connection is still
+logged as blocked even though the visitor sees the annotated image.
+.SH SEE ALSO
+.BR vxsure-access (5),
+.BR vxsure-dlp (5),
+.BR vxsure-clamav (5),
+.BR vxsure-logging (7),
+.BR vxsure (7)

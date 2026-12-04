@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<section>
+	<ssqore>
+		<enabled>true</enabled>
+		<comment>SSqore</comment>
+		<parentgroup>objects</parentgroup>
+		<subgroup>profilesdef</subgroup>
+		<logo>fa-check-square</logo>
+		<wizard>0</wizard>
+		<type>section</type>
+		<desc><![CDATA[
+						<p><b>SSqore</b> categorizes websites by the likely nature of their content.</p>
+						<p>It queries vxsure''s Content Categorisation Service (CCS) to find one or more categories for a website.</p>
+						<dl>
+							<dt>Enabled / Heuristic</dt>
+							<dd>Turn SSqore on and control heuristic categorization.</dd>
+						</dl>
+				]]></desc>
+		<global>
+			<enabled n="0">
+				<comment>Enabled</comment>
+				<value>ssqore_enable</value>
+				<type>BOOL</type>
+				<desc><![CDATA[
+								<p>When off, SSqore URL categorization is skipped. When on, host names are sent to CCS and categories are added to the connection profile list.</p>
+							]]></desc>
+			</enabled>
+			<heuristic n="1">
+				<comment>Heuristic</comment>
+				<value>heuristic_enable</value>
+				<type>BOOL</type>
+				<desc><![CDATA[
+								<p>Stored in config but not read by <code>ssqore.cpp</code> today. URL lookup behaviour is unchanged by this flag.</p>
+							]]></desc>
+			</heuristic>
+		</global>
+		<select>
+			<ssqore_enable>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Disable SSqore URL categorization; no CCS categories are added to connections.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable SSqore URL categorization through the Content Categorisation Service.
+								]]></desc>
+				</TRUE>
+			</ssqore_enable>
+			<heuristic_enable>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Store heuristic as off (no effect on SSqore URL lookup in current code).
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Store heuristic as on (no effect on SSqore URL lookup in current code).
+								]]></desc>
+				</TRUE>
+			</heuristic_enable>
+		</select>
+	</ssqore>
+</section>

@@ -1,0 +1,144 @@
+.TH vxsure-EXTERNAL 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-external \- External applications integration
+.SH DESCRIPTION
+.B External applications
+lets vxsure hand off request or response content to an outside
+program or script \- for custom authentication, logging, or content
+rewriting that isn't built into any other section. vxsure pipes the
+relevant HTTP content to the program, then acts on what the program
+returns based on its exit code.
+.PP
+Every executable referenced here is trusted code running with
+vxsure's own privileges: it sees live request and response traffic
+and, depending on how it exits, can replace that traffic outright or
+inject a username and additional Access Profiles into the connection.
+.SH HOW IT WORKS
+.TP
+.B Walking the list
+On request processing, response processing, or external authentication,
+vxsure walks the enabled Application policies entries top to bottom.
+.TP
+.B Entry eligibility
+An entry only runs when Profiles matches the connection, Applies to
+includes the current pass, Run once per session matches the current
+pass type, and Executable is not blank.
+.TP
+.B Building the input
+Optionally the raw request and/or response header (Send header, request
+first when both selected), followed by the body. Type Pipe streams the
+body to standard input; Type File writes it to a temp file whose path is
+appended as the program's last argument.
+.TP
+.B Header extraction happens on any exit code
+If the program's output parses as a well-formed HTTP request or
+response header, vxsure scans it for \fIX-username\fR and
+\fIX-profiles\fR and applies them immediately \- \fBregardless of exit
+code\fR. An \fIX-username\fR header sets the connection's username; an
+\fIX-profiles\fR header adds each listed value to the connection's
+Access Profiles.
+.TP
+.B Exit code 0
+The program's output replaces the connection's request or response
+entirely. A REQUESTS-pass entry that returns a complete HTTP response
+lets the script answer the client directly without vxsure contacting
+the origin. The walk stops for that pass.
+.TP
+.B Non-zero exit code
+The original content is left untouched. The username/profiles
+extraction above may still have taken effect; vxsure continues
+walking to the next entry.
+.TP
+.B Run once per session
+If the winning pass was a Run once per session = Yes entry and it
+exited non-zero, the session is marked so it will not be sent through
+the external-authentication pass again.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Master switch. Off: External applications takes no part in processing
+any connection.
+.SS Application policies entry fields
+.TP
+.B Enabled
+Disabled entries are skipped. The walk continues until an entry fully
+replaces content (exit code 0) or the list ends.
+.TP
+.B Comment
+Administrator note; shown only in configuration.
+.TP
+.B Profiles
+Limits this entry to connections carrying one of the listed Access
+Profiles. Blank matches every connection.
+.TP
+.B Executable
+Command line: program path plus space-separated arguments. Relative
+paths use \fIPATH\fR. With Type File, the temp file path is appended as
+the last argument automatically. An empty value skips the entry.
+.TP
+.B Type
+\fBPipe\fR \- body streamed to standard input. \fBFile\fR \- body
+written to a temp file; path passed as the program's last argument.
+.TP
+.B Applies to
+\fBREQUESTS\fR \- outgoing request processing (output may replace the
+request or return a complete response to the client). \fBRESPONSES\fR
+\- response processing.
+.TP
+.B Run once per session
+\fBYes\fR \- runs only during the external-authentication pass; a
+non-zero exit marks the session so authentication isn't re-run.
+\fBNo\fR \- runs during ordinary request/response processing only.
+.TP
+.B Send header
+Which raw header blocks to prepend before the body: request header,
+response header, or both (request first when both selected).
+.SH EXAMPLES
+.TP
+Sanitizing HTML responses
+Executable \fI/opt/vxsure/bin/sanitize.pl\fR, Type Pipe, Applies to
+RESPONSES. On exit 0 with a valid HTTP response header and body on
+standard output, vxsure replaces the server's response. On any
+non-zero exit, the original response is kept.
+.TP
+External authentication assigning a username
+Run once per session Yes; the executable's output includes an
+\fIX-username\fR header, regardless of its exit code. The username is
+set as soon as the output parses; if the exit code is non-zero, no
+content is replaced but the username still takes effect, and the
+session is flagged to skip repeat authentication passes.
+.TP
+A request-time entry answering the client directly
+Applies to REQUESTS; the script exits 0 and returns a complete HTTP
+response header (For example: a 403) with an optional body. The client
+receives the script's response immediately, without vxsure
+contacting the origin. The walk stops at this entry.
+.TP
+An earlier broad entry shadowing a later specific one
+Entry 1 (top): Profiles blank, Executable empty \- skipped for every
+connection. Entry 2: Profiles \fIDevelopers\fR, valid script, exit 0.
+Developer connections reach entry 2 and have their content replaced;
+every other connection falls through with no entry ever matching.
+.SH VERIFICATION
+.IP \(bu 2
+Run the executable manually with representative input and confirm both
+its exit code and that its output is a well-formed HTTP header when you
+expect content replacement.
+.IP \(bu 2
+Reproduce the scenario from a client whose connection carries the
+matching Profiles and check the actual outcome.
+.IP \(bu 2
+Confirm whether X-username or X-profiles values are taking effect when
+using a non-zero-exit authentication helper \- this extraction happens
+on any exit code, not only non-zero ones.
+.IP \(bu 2
+For a REQUESTS entry meant to answer the client directly, confirm its
+script returns a complete HTTP response header (not a request header)
+on exit code 0.
+.SH SEE ALSO
+.BR vxsure-auth (7),
+.BR vxsure-access (5),
+.BR vxsure-profiles (5),
+.BR vxsure-logging (7),
+.BR vxsure (7)

@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<section>
+	<dlp>
+		<enabled>true</enabled>
+		<comment>DLP</comment>
+		<parentgroup>security</parentgroup>
+		<subgroup>antivirus</subgroup>
+		<pipeline_order>5</pipeline_order>
+		<pipeline_label>Data Loss Prevention</pipeline_label>
+		<logo>fa-barcode</logo>
+		<wizard>0</wizard>
+		<type>section</type>
+		<flags>1</flags>
+		<desc><![CDATA[
+						<p><b>DLP</b> (Data Loss Prevention) inspects <b>uploaded</b> content and can block sensitive data leaving the network.</p>
+						<p>DLP policies match upload MIME types and set allow/block actions. OCR policies scan text inside uploads and add weighted scores toward the global Threshold.</p>
+						<dl>
+							<dt>Enabled / Threshold</dt>
+							<dd>Master switch and OCR score at which a block becomes DO NOT BYPASS.</dd>
+							<dt>DLP policies</dt>
+							<dd>MIME regex rows; the <b>last</b> matching enabled row sets the base action.</dd>
+							<dt>OCR policies</dt>
+							<dd>Keyword regex rows; matching weights are summed until Threshold is reached.</dd>
+						</dl>
+						<ol>
+							<li>For each uploaded part, vxsure walks DLP rows top to bottom; each MIME match overwrites the action (last match wins).</li>
+							<li>Unless the MIME action is DO NOT BYPASS, OCR text is extracted (text/* or image OCR) and keyword rows add Weight when regex matches.</li>
+							<li>If total score ≥ Threshold, action becomes DO NOT BYPASS (hard block). DENY may be bypassed for users with Allow bypassing and a valid bypass cookie.</li>
+						</ol>
+				]]></desc>
+		<global>
+			<enabled n="0">
+				<comment>Enabled</comment>
+				<value>dlp_enable</value>
+				<type>BOOL</type>
+				<desc><![CDATA[
+								<p>When off, DLP upload scanning and OCR scoring are skipped. When on, MIME rows and OCR keywords run on each uploaded part.</p>
+							]]></desc>
+			</enabled>
+			<threshold n="1">
+				<comment>Threshold</comment>
+				<value>100</value>
+				<type>INT</type>
+				<desc><![CDATA[
+								<p>OCR keyword weights are summed per upload; when total ≥ this value, action becomes DO NOT BYPASS (hard block).</p>
+							]]></desc>
+			</threshold>
+		</global>
+		<template>
+			<entry>
+				<enabled n="0">
+					<comment>Enabled</comment>
+					<value>enabled</value>
+					<type>BOOL</type>
+					<desc><![CDATA[
+									<p>When disabled, this DLP row is skipped during MIME matching.</p>
+								]]></desc>
+				</enabled>
+				<comment n="1">
+					<comment>Comment</comment>
+					<value>This entry ...</value>
+					<type>MULTILINE_STRING</type>
+					<desc><![CDATA[
+									<p>Operator notes. When Action is DENY or DO NOT BYPASS, comment text becomes the block reason shown to the user.</p>
+								]]></desc>
+				</comment>
+				<profiles n="2">
+					<comment>Profiles</comment>
+					<value>add_profiles</value>
+					<button>profiles</button>
+					<type>STRING_LIST</type>
+					<neg>1</neg>
+					<desc><![CDATA[
+									<p>Connection must have at least one listed profile (or leave blank for all). Last matching DLP row wins for MIME/action.</p>
+								]]></desc>
+				</profiles>
+				<mime n="3">
+					<comment>Upload Content type</comment>
+					<value>add_content_signatures</value>
+					<type>STRING_LIST</type>
+					<neg>0</neg>
+					<desc><![CDATA[
+									<p>POSIX regular expression matched against the detected MIME type of each uploaded part (<code>filebuf-&gt;type</code>).</p>
+									<p>Commas in the pattern become alternation (<code>|</code>). Example: <code>image/,application/pdf</code> matches image types or PDF uploads.</p>
+									<p>Blank matches all upload MIME types. The content-signatures picker may insert common MIME patterns; this is not a connection profile check.</p>
+								]]></desc>
+				</mime>
+				<action n="4">
+					<comment>Action</comment>
+					<value>action_to_perform</value>
+					<type>STRING_SELECT_ONE</type>
+					<desc><![CDATA[
+									<p>Action when this row's MIME regex matches an upload. Last matching DLP row wins. OCR may override unless action is DO NOT BYPASS.</p>
+								]]></desc>
+				</action>
+			</entry>
+			<ocr_entry>
+				<enabled n="0">
+					<comment>Enabled</comment>
+					<value>enabled</value>
+					<type>BOOL</type>
+					<desc><![CDATA[
+									<p>When disabled, this OCR keyword row is skipped during score accumulation.</p>
+								]]></desc>
+				</enabled>
+				<comment n="1">
+					<comment>Comment</comment>
+					<value>This entry ...</value>
+					<type>MULTILINE_STRING</type>
+					<desc><![CDATA[
+									<p>Operator notes only. Weight from this row is added to the OCR score when the keyword regex matches.</p>
+								]]></desc>
+				</comment>
+				<profiles n="2">
+					<comment>Profiles</comment>
+					<value>add_profiles</value>
+					<button>profiles</button>
+					<type>STRING_LIST</type>
+					<neg>1</neg>
+					<desc><![CDATA[
+									<p>Connection must have at least one listed profile (or leave blank for all). OCR rows are evaluated while total score is below Threshold.</p>
+								]]></desc>
+				</profiles>
+				<keyword n="3">
+					<comment>Search For</comment>
+					<value/>
+					<type>MULTILINE_STRING</type>
+					<neg>0</neg>
+					<desc><![CDATA[
+									<dl>
+										<dt>
+											A regular expression to detect inappropriate content in text obtained by OCR
+										</dt>
+										<dd>
+											If the expression matches the text, the weight assigned to this entry witll be added to the overall score for the image file.
+										</dd>
+									</dl>
+								]]></desc>
+				</keyword>
+				<weight n="4">
+					<comment>Weight</comment>
+					<value>0</value>
+					<type>INT</type>
+					<desc><![CDATA[
+									<p>Specify weight to add on matched files.</p>
+								]]></desc>
+				</weight>
+			</ocr_entry>
+		</template>
+		<subsection>
+			<DLP>
+				<enabled>true</enabled>
+				<comment>DLP policies</comment>
+				<template>entry</template>
+				<parentgroup>inherit</parentgroup>
+				<logo/>
+				<wizard_action>false</wizard_action>
+				<type>section</type>
+				<desc><![CDATA[
+						<p><b>DLP</b> (Data Loss Prevention) inspects <b>uploaded</b> content and can block sensitive data leaving the network.</p>
+						<p>DLP policies match upload MIME types and set allow/block actions. OCR policies scan text inside uploads and add weighted scores toward the global Threshold.</p>
+						<dl>
+							<dt>Enabled / Threshold</dt>
+							<dd>Master switch and OCR score at which a block becomes DO NOT BYPASS.</dd>
+							<dt>DLP policies</dt>
+							<dd>MIME regex rows; the <b>last</b> matching enabled row sets the base action.</dd>
+							<dt>OCR policies</dt>
+							<dd>Keyword regex rows; matching weights are summed until Threshold is reached.</dd>
+						</dl>
+						<ol>
+							<li>For each uploaded part, vxsure walks DLP rows top to bottom; each MIME match overwrites the action (last match wins).</li>
+							<li>Unless the MIME action is DO NOT BYPASS, OCR text is extracted (text/* or image OCR) and keyword rows add Weight when regex matches.</li>
+							<li>If total score ≥ Threshold, action becomes DO NOT BYPASS (hard block). DENY may be bypassed for users with Allow bypassing and a valid bypass cookie.</li>
+						</ol>
+				]]></desc>
+			</DLP>
+			<OCR>
+				<enabled>true</enabled>
+				<comment>OCR policies</comment>
+				<template>ocr_entry</template>
+				<parentgroup>inherit</parentgroup>
+				<logo/>
+				<wizard_action>false</wizard_action>
+				<type>section</type>
+				<desc><![CDATA[
+								<p>OCR policies run after MIME DLP matching unless the MIME action is already DO NOT BYPASS.</p>
+								<ol>
+									<li>Enabled rows are tested top to bottom while score is below Threshold.</li>
+									<li>Text is extracted once per upload part; each matching keyword regex adds its Weight.</li>
+									<li>When total score ≥ Threshold, the upload is blocked with DO NOT BYPASS.</li>
+								</ol>
+							]]></desc>
+			</OCR>
+		</subsection>
+		<select>
+			<dlp_enable>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Turn off DLP upload inspection and OCR scoring.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Turn on DLP upload inspection and OCR scoring.
+								]]></desc>
+				</TRUE>
+			</dlp_enable>
+			<enabled>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Disable this entry.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable this entry.
+								]]></desc>
+				</TRUE>
+			</enabled>
+			<action_to_perform>
+				<ALLOW>
+					<comment>ALLOW</comment>
+					<value>false</value>
+					<desc><![CDATA[
+									Allow uploads whose MIME matches this row (OCR may still change the outcome).
+								]]></desc>
+				</ALLOW>
+				<DENY>
+					<comment>DENY</comment>
+					<value>false</value>
+					<desc><![CDATA[
+									Block matching uploads with a template. Users with Allow bypassing and a valid bypass cookie may still proceed (logged as bypassed).
+								]]></desc>
+				</DENY>
+				<DO_NOT_BYPASS>
+					<comment>DO NOT BYPASS</comment>
+					<value>true</value>
+					<desc><![CDATA[
+									Hard block matching uploads; bypass cookie is not honored. OCR scanning is skipped when this action is already set from MIME match.
+								]]></desc>
+				</DO_NOT_BYPASS>
+			</action_to_perform>
+		</select>
+	</dlp>
+</section>

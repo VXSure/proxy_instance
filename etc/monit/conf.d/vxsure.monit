@@ -1,0 +1,57 @@
+set daemon 10
+
+set httpd port 2812 and
+     use address localhost  # only accept connection from localhost
+     allow localhost        # allow localhost to connect to the server and
+#     allow admin:monit      # require user 'admin' with password 'monit'
+#     #with ssl {            # enable SSL/TLS and set path to server certificate
+#     #    pemfile: /etc/ssl/certs/monit.pem
+#     #}
+
+
+# Check if the vxsure process is running by monitoring the PID recorded in /var/run/vxsure/vxsure.pid
+check process vxsure_proxy_service with pidfile /var/run/vxsure/vxsure.pid
+	group root
+	start program = "/usr/bin/systemctl start vxsure.service" with timeout 60 seconds
+	stop program = "/usr/bin/systemctl stop vxsure.service" with timeout 60 seconds
+mode active
+
+# If vxsure process is active it must be updating the vxsure.pid file at
+# /var/run/vxsure/vxsure.pid every seconds.
+# If the file is more than 3 seconds old we definitely have a problem
+check file vxsure.pid with path /var/run/vxsure/vxsure.pid
+	start program = "/usr/bin/systemctl start vxsure.service" with timeout 60 seconds
+	stop program = "/usr/bin/systemctl stop vxsure.service" with timeout 60 seconds
+
+	if timestamp > 3 SECOND then alert
+	if timestamp > 4 SECOND then restart
+	depends on vxsure_proxy_service
+mode active
+
+check file upgrade with path /srv/vxsure/upgrade
+group root
+	start program = "/usr/bin/touch /srv/vxsure/upgrade"
+		as uid "root"
+	stop program = "/bin/bash /srv/vxsure/upgrade"
+		with timeout 120 seconds
+		
+	if not exist then start
+	if changed checksum 
+		then restart	
+mode active
+
+
+# Call chain: Disables certificate expiry checks in Monit's cycle, preventing periodic invocation
+# of /usr/local/bin/remove_expired.sh and avoiding redundant execution alongside internal certificate routines.
+# check file expired_certificates with path /var/run/vxsure/cert.check
+# group root
+	# start program = "/bin/bash /usr/local/bin/remove_expired.sh" 
+		# as uid "root"
+		# with timeout 120 seconds		
+	# stop program = "/bin/bash /usr/local/bin/remove_expired.sh"
+		# with timeout 120 seconds
+		
+	# if timestamp > 1 HOUR then start
+	# if not exist then start
+# mode active
+

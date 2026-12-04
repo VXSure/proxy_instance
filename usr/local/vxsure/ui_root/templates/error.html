@@ -1,0 +1,609 @@
+<!--
+  @brief Generic error page template shown when an internal proxy error or upstream error occurs.
+  
+  **Backend-Correlation**: Served via `send_error_template` in `proto_http.cpp` or generic exception handlers.
+  
+  **Variable Injection**: The backend uses `variables_parse()` to inject values:
+  - `@STATUS_PHRASE@`: The HTTP error reason (e.g., 'Service Unavailable', 'Bad Gateway').
+  - `@URL@`: The requested URL that triggered the error.
+  - `@ERROR_SOURCE@`: Categorization of where the error occurred.
+-->
+<HTML>
+	<head>
+		<title>
+			@STATUS_PHRASE@
+		</title>
+		
+		<script type="text/javascript">
+		const error_events = [ "Unhandled Error", "System Error", "LDAP Error", "DNS Error", "GSS Error", "PAM Error", "SSL Handshake Error", "SSL Certificate Error", "Access Policy" ];
+		const event_type = @ERROR_SOURCE@;
+		
+		function builder() {
+			document.getElementById("EVENT_TYPE").innerHTML = error_events[event_type] ;			
+			const node = document.getElementById("@REASON@");
+			const clone = node.cloneNode(true);
+			
+			document.getElementById("explain").appendChild(clone); 			
+		}
+
+		</script>
+		<style>
+			:root {
+				/* Define individual channels of a color */
+				
+				--darkest: #111111;
+				--darker: #222222;
+				--dark: #333333;
+				--normal: #444444;
+				--light: #CCCCCC;
+				--lighter: #DDDDDD;
+				--lightest: #EEEEEE;
+
+				--orange: #FF6A29;
+				--blue: #006699;				
+			}
+			
+			
+			* {
+				box-sizing: border-box;
+				border-collapse: collapse;
+				width: 100%;
+			}
+			
+			.hidden, *:empty { visibility: hidden; display: none; }
+			
+			.var::before { 
+				color: var(--dark); 
+				content: attr(id) ":  ";
+			}
+			
+			
+			html{
+				max-width: 100%;
+				width: 100%;
+				height: 100%;
+				margin: 0;
+				padding: 0;
+				
+			}
+
+			body{
+				font: 14px/1.5 Arial, Helvetica, sans-serif;
+				margin: 0;
+				width: 100%;
+				height: 100%;
+				max-width: 100vw;
+				padding: 0;
+				color: var(--normal);
+				background-color: var(--lightest);
+			}
+
+			
+			h1,h2,h3,h4 {
+				font-weight: normal;
+			}
+			
+			dl {
+				width: max-content;
+			}
+			
+			dl * {
+				margin: 0;
+				border-bottom: 1px solid var(--orange);
+				width: auto;
+			}
+			
+			dl > :last-child {
+				border: 0;			
+			}
+			
+			dt {
+				font-size: 1.1em;
+				font-weight: normal;
+				color: var(--dark);
+			}
+
+			header{
+				display: block;
+				max-width: 100%;
+				width: 100vw;
+				min-height: 33vh;
+				height: 33vh;
+				background-color: var(--darker);
+				padding: 1.618%;
+				
+				dl {
+					color: var(--lightest);
+					position: relative;
+					top: 100%;
+					left: 100%;
+					transform: translate(-100%, -100%);
+				}
+				
+				dl * {
+					white-space: normal !important;
+					border-color: var(--blue);
+				}
+				
+				.var::before { 
+					color: var(--light); 
+				}
+			}
+			
+			#logo {
+				background:   url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 100%22%3E%3Crect width=%22400%22 height=%22100%22 rx=%2210%22 fill=%22%23fff%22/%3E%3Cpath d=%22M44 14 74 24v24c0 18-12 30-30 38C26 78 14 66 14 48V24z%22 fill=%22%23016AF3%22/%3E%3Cpath d=%22M30 38l14 24 14-24%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%227%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Ctext x=%2290%22 y=%2256%22 font-family=%22Inter,Arial,Helvetica,sans-serif%22 font-size=%2242%22 font-weight=%22700%22 fill=%22%2309090B%22%3E%3Ctspan fill=%22%23016AF3%22%3EVx%3C/tspan%3ESure%3C/text%3E%3Ctext x=%2292%22 y=%2280%22 font-family=%22Inter,Arial,Helvetica,sans-serif%22 font-size=%2217%22 letter-spacing=%222%22 fill=%22%2352525B%22%3ESecure Web Gateway%3C/text%3E%3C/svg%3E');
+				height: 61.8%;
+				width: 38.19%;
+				background-repeat: no-repeat;
+				background-size: contain;
+				background-position: left top;
+				background-origin: content-box;
+				position: relative;
+				top: 0%;
+				left: 0%;
+				float: left;
+			}
+						
+			.main {
+				font-size: 1.5em;
+				display:  block;
+				float: left;
+				width: 100%;
+				max-width: 100%;
+				padding: 0 ; /*1.618%; */
+				
+				dl {
+					position: relative;
+					bottom: 50%;
+					left: 50%;
+					transform: translate(-50%, 0%);
+					height: auto;
+					color: var(--normal);
+				}
+
+
+				dl * {
+					white-space: normal !important;
+					text-align: center;
+				}
+				
+				dt {
+					color: var(--darker);
+				}
+				
+				dt > span, dd > span {
+					border: 0;
+				}
+			}
+			
+			hr.spacer {
+				height: 1.618%;
+				background-color: transparent;
+				width: 100%;
+				display: block;
+			}
+			
+			
+			.retry {
+				visibility: visible !important;		
+			}
+			
+
+
+			
+		</style>
+		
+
+	</head>
+	<body onload="builder();" >		
+		<header>
+		
+			<div id="logo">
+			</div>		
+			<dl>
+				<dd id="TIME" class="var">@TIME@</dd>
+				<dd id="IP" class="var">@IP@</dd>
+				<dd id="Client ID" class="var">@CLIENTID@</dd>
+				<dd id="Record ID" class="var">@RECORD_ID@</dd>
+				<dd id="Instance ID" class="var">@INSTANCE_ID@</dd>
+				<dd id="Version" class="var">@VERSION@</dd>
+			</dl>
+		</header>
+		
+		<hr class="spacer"/>
+
+		<div class="main">
+			<dl>
+				<dd>
+					@URL@
+				</dd>
+				<dt>
+					@STATUS_PHRASE@	
+				</dt>
+				<dd>
+					<span id="EVENT_TYPE">Event Type</span> | @REASON@ 
+				</dd>
+			</dl>
+		</div>
+		<div id="explain" class="main">
+		</div>
+
+
+<div class="hidden">
+    <dl id="SSL_ERROR_SSL">
+        <dt>A failure in the SSL library occurred, usually a protocol error.</dt>
+        <dd>This error typically indicates an issue with the SSL protocol itself, such as a mismatch in protocol versions or cipher suites between the client and server.</dd>
+    </dl>
+    <dl id="SSL_ERROR_ZERO_RETURN">
+        <dt>The TLS/SSL connection has been closed.</dt>
+        <dd>This error signifies that the communication channel has been cleanly shut down, and no more data can be read or written.</dd>
+    </dl>
+    <dl id="SSL_ERROR_WANT_READ">
+        <dt>The operation did not complete; the same TLS/SSL I/O function should be called again later.</dt>
+        <dd>This is a non-fatal error that occurs when a read operation needs to be retried, often due to incomplete data transmission.</dd>
+    </dl>
+    <dl id="SSL_ERROR_WANT_WRITE">
+        <dt>The operation did not complete; the same TLS/SSL I/O function should be called again later.</dt>
+        <dd>Similar to SSL_ERROR_WANT_READ, this error occurs for write operations that need to be retried, usually because the underlying transport is not ready for writing.</dd>
+    </dl>
+    <dl id="SSL_ERROR_WANT_CONNECT">
+        <dt>The connect I/O function failed; it should be called again later.</dt>
+        <dd>This error occurs during a non-blocking SSL connect operation. The connect process needs to be called again to complete.</dd>
+    </dl>
+    <dl id="SSL_ERROR_WANT_ACCEPT">
+        <dt>The accept I/O function failed; it should be called again later.</dt>
+        <dd>This error happens during a non-blocking SSL accept operation and indicates that the operation should be retried later.</dd>
+    </dl>
+    <dl id="SSL_ERROR_WANT_X509_LOOKUP">
+        <dt>The operation did not complete because an application callback set by SSL_CTX_set_client_cert_cb() has asked to be called again.</dt>
+        <dd>This error is related to client certificate verification and occurs when a callback set for certificate verification requests to be called again.</dd>
+    </dl>
+    <dl id="SSL_ERROR_SYSCALL">
+        <dt>Some non-recoverable I/O error occurred.</dt>
+        <dd>This error usually signifies an underlying issue at the system level, such as a broken pipe, socket error, or other I/O problem.</dd>
+    </dl>
+    <dl id="SSL_ERROR_SSL_HANDSHAKE_FAILURE">
+        <dt>A failure in the SSL handshake occurred.</dt>
+        <dd>This error indicates a problem during the SSL/TLS handshake process, possibly due to certificate verification failure or protocol mismatch.</dd>
+    </dl>
+    <dl id="SSL_ERROR_BAD_CERTIFICATE">
+        <dt>A problem with the certificate (e.g., it is expired or not yet valid).</dt>
+        <dd>This error occurs when there's an issue with a certificate, such as being expired, untrusted, or not matching the requested domain.</dd>
+    </dl>
+    <dl id="X509_V_OK">
+        <dt>Ok</dt>
+        <dd>The operation was successful</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNSPECIFIED">
+        <dt>Unspecified</dt>
+        <dd>An unspecified error occurred</dd>
+        <dd>This error occurs when a specific error condition is not identified.</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT">
+        <dt>Unable to get issuer certificate</dt>
+        <dd>Issuer certificate of a locally looked up certificate could not be found</dd>
+        <dd>Normally means the list of trusted certificates is not complete</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNABLE_TO_GET_CRL">
+        <dt>Unable to get certificate CRL</dt>
+        <dd>The CRL of a certificate could not be found</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNABLE_TO_DECRYPT_CERT_SIGNATURE">
+        <dt>Unable to decrypt certificate's signature</dt>
+        <dd>The certificate signature could not be decrypted: This means that the actual signature value could not be determined rather than it not matching the expected value, this is only meaningful for RSA keys</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNABLE_TO_DECRYPT_CRL_SIGNATURE">
+        <dt>Unable to decrypt CRL's signature</dt>
+        <dd>The CRL signature could not be decrypted: this means that the actual signature value could not be determined rather than it not matching the expected value.</dd>
+        <dd>Unused</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNABLE_TO_DECODE_ISSUER_PUBLIC_KEY">
+        <dt>Unable to decode issuer public key</dt>
+        <dd>The public key in the certificate SubjectPublicKeyInfo could not be read</dd>
+    </dl>
+    <dl id="X509_V_ERR_CERT_SIGNATURE_FAILURE">
+        <dt>Certificate signature failure</dt>
+        <dd>Signature of the certificate is invalid</dd>
+    </dl>
+    <dl id="X509_V_ERR_CRL_SIGNATURE_FAILURE">
+        <dt>CRL signature failure</dt>
+        <dd>The signature of the certificate is invalid</dd>
+    </dl>
+    <dl id="X509_V_ERR_CERT_NOT_YET_VALID">
+        <dt>Certificate is not yet valid</dt>
+        <dd>The certificate is not yet valid: the notBefore date is after the current time</dd>
+    </dl>
+    <dl id="X509_V_ERR_CERT_HAS_EXPIRED">
+        <dt>Certificate has expired</dt>
+        <dd>The certificate has expired: that is the notAfter date is before the current time</dd>
+    </dl>
+    <dl id="X509_V_ERR_CRL_NOT_YET_VALID">
+        <dt>CRL is not yet valid</dt>
+        <dd>The CRL is not yet valid</dd>
+    </dl>
+    <dl id="X509_V_ERR_CRL_HAS_EXPIRED">
+        <dt>CRL has expired</dt>
+        <dd>The CRL has expired</dd>
+    </dl>
+    <dl id="X509_V_ERR_ERROR_IN_CERT_NOT_BEFORE_FIELD">
+        <dt>Format error in certificate's notBefore field</dt>
+        <dd>The certificate notBefore field contains an invalid time</dd>
+    </dl>
+    <dl id="X509_V_ERR_ERROR_IN_CERT_NOT_AFTER_FIELD">
+        <dt>Format error in certificate's notAfter field</dt>
+        <dd>The certificate notAfter field contains an invalid time</dd>
+    </dl>
+    <dl id="X509_V_ERR_ERROR_IN_CRL_LAST_UPDATE_FIELD">
+        <dt>Format error in CRL's lastUpdate field</dt>
+        <dd>The CRL lastUpdate field contains an invalid time</dd>
+    </dl>
+    <dl id="X509_V_ERR_ERROR_IN_CRL_NEXT_UPDATE_FIELD">
+        <dt>Format error in CRL's nextUpdate field</dt>
+        <dd>The CRL nextUpdate field contains an invalid time</dd>
+    </dl>
+    <dl id="X509_V_ERR_OUT_OF_MEM">
+        <dt>Out of memory</dt>
+        <dd>An error occurred trying to allocate memory</dd>
+        <dd>This should never happen</dd>
+    </dl>
+    <dl id="X509_V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT">
+        <dt>Self signed certificate</dt>
+        <dd>The passed certificate is self signed and the same certificate cannot be found in the list of trusted certificates</dd>
+    </dl>
+    <dl id="X509_V_ERR_SELF_SIGNED_CERT_IN_CHAIN">
+        <dt>Self signed certificate in certificate chain</dt>
+        <dd>The certificate chain could be built up using the untrusted certificates but the root could not be found locally</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY">
+        <dt>Unable to get local issuer certificate</dt>
+        <dd>The issuer certificate could not be found: this occurs if the issuer certificate of an untrusted certificate cannot be found</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNABLE_TO_VERIFY_LEAF_SIGNATURE">
+        <dt>Unable to verify the first certificate</dt>
+        <dd>No signatures could be verified because the chain contains only one certificate and it is not self signed</dd>
+    </dl>
+    <dl id="X509_V_ERR_CERT_CHAIN_TOO_LONG">
+        <dt>Certificate chain too long</dt>
+        <dd>The certificate chain length is greater than the supplied maximum depth</dd>
+        <dd>Unused</dd>
+    </dl>
+    <dl id="X509_V_ERR_CERT_REVOKED">
+        <dt>Certificate revoked</dt>
+        <dd>The certificate has been revoked</dd>
+    </dl>
+    <dl id="X509_V_ERR_INVALID_CA">
+        <dt>Invalid CA certificate</dt>
+        <dd>A CA certificate is invalid</dd>
+        <dd>Either it is not a CA or its extensions are not consistent with the supplied purpose</dd>
+    </dl>
+    <dl id="X509_V_ERR_PATH_LENGTH_EXCEEDED">
+        <dt>Path length constraint exceeded</dt>
+        <dd>The basic Constraints path-length parameter has been exceeded</dd>
+    </dl>
+    <dl id="X509_V_ERR_INVALID_PURPOSE">
+        <dt>Unsupported certificate purpose</dt>
+        <dd>The supplied certificate cannot be used for the specified purpose</dd>
+    </dl>
+    <dl id="X509_V_ERR_CERT_UNTRUSTED">
+        <dt>Certificate not trusted</dt>
+        <dd>The root CA is not marked as trusted for the specified purpose</dd>
+    </dl>
+    <dl id="X509_V_ERR_CERT_REJECTED">
+        <dt>Certificate rejected</dt>
+        <dd>The root CA is marked to reject the specified purpose</dd>
+    </dl>
+    <dl id="X509_V_ERR_SUBJECT_ISSUER_MISMATCH">
+        <dt>Subject issuer mismatch</dt>
+        <dd>The current candidate issuer certificate was rejected because its subject name did not match the issuer name of the current certificate</dd>
+        <dd>This is only set if issuer check debugging is enabled it is used for status notification and is not in itself an error</dd>
+    </dl>
+    <dl id="X509_V_ERR_AKID_SKID_MISMATCH">
+        <dt>Authority and subject key identifier mismatch</dt>
+        <dd>The current candidate issuer certificate was rejected because its subject key identifier was present and did not match the authority key identifier current certificate</dd>
+        <dd>This is only set if issuer check debugging is enabled it is used for status notification and is not in itself an error</dd>
+    </dl>
+    <dl id="X509_V_ERR_AKID_ISSUER_SERIAL_MISMATCH">
+        <dt>Authority and issuer serial number mismatch</dt>
+        <dd>The current candidate issuer certificate was rejected because its issuer name and serial number was present and did not match the authority key identifier of the current certificate</dd>
+        <dd>This is only set if issuer check debugging is enabled it is used for status notification and is not in itself an error</dd>
+    </dl>
+    <dl id="X509_V_ERR_KEYUSAGE_NO_CERTSIGN">
+        <dt>Key usage does not include certificate signing</dt>
+        <dd>The current candidate issuer certificate was rejected because its keyUsage extension does not permit certificate signing</dd>
+        <dd>This is only set if issuer check debugging is enabled it is used for status notification and is not in itself an error</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNABLE_TO_GET_CRL_ISSUER">
+        <dt>Unable to get CRL issuer</dt>
+        <dd>This error indicates that the issuer of the Certificate Revocation List (CRL) for a certificate could not be found.</dd>
+        <dd>It often suggests that the chain of trust for the CRL is incomplete or not properly established</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNHANDLED_CRITICAL_EXTENSION">
+        <dt>Unhandled critical extension</dt>
+        <dd>This error occurs when a certificate contains a critical extension that is not recognized or handled</dd>
+        <dd>This can affect the validation of the certificate</dd>
+    </dl>
+    <dl id="X509_V_ERR_KEYUSAGE_NO_CRL_SIGN">
+        <dt>Key usage does not include CRL signing</dt>
+        <dd>This error signifies that the key usage of a certificate does not include CRL signing, which is necessary for certain operations</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNHANDLED_CRITICAL_CRL_EXTENSION">
+        <dt>Unhandled critical CRL extension</dt>
+        <dd>This error indicates a Certificate Revocation List (CRL) contains a critical extension that is not recognized or handled</dd>
+    </dl>
+    <dl id="X509_V_ERR_INVALID_NON_CA">
+        <dt>Invalid non-CA certificate</dt>
+        <dd>This error occurs when a non-CA certificate is used in a context where only CA certificates are valid</dd>
+    </dl>
+    <dl id="X509_V_ERR_PROXY_PATH_LENGTH_EXCEEDED">
+        <dt>Proxy path length exceeded</dt>
+        <dd>This error signifies that the path length for a proxy certificate has exceeded its allowed maximum length</dd>
+    </dl>
+    <dl id="X509_V_ERR_KEYUSAGE_NO_DIGITAL_SIGNATURE">
+        <dt>Key usage does not include digital signature</dt>
+        <dd>This error indicates that the key usage of a certificate does not include digital signature, which is required for certain operations.</dd>
+    </dl>
+    <dl id="X509_V_ERR_PROXY_CERTIFICATES_NOT_ALLOWED">
+        <dt>Proxy certificates not allowed</dt>
+        <dd>This error occurs when proxy certificates are not allowed in the current operation or context.</dd>
+    </dl>
+    <dl id="X509_V_ERR_INVALID_EXTENSION">
+        <dt>Invalid extension</dt>
+        <dd>This error indicates that a certificate contains an invalid extension, which could affect its processing or acceptance.</dd>
+    </dl>
+    <dl id="X509_V_ERR_INVALID_POLICY_EXTENSION">
+        <dt>Invalid policy extension</dt>
+        <dd>This error occurs when a certificate contains a policy extension that is invalid or improperly formatted.</dd>
+    </dl>
+    <dl id="X509_V_ERR_NO_EXPLICIT_POLICY">
+        <dt>No explicit policy</dt>
+        <dd>This error indicates that no explicit policy is found in the certificate chain, which may be required for certain operations or validations.</dd>
+    </dl>
+    <dl id="X509_V_ERR_DIFFERENT_CRL_SCOPE">
+        <dt>Different CRL scope</dt>
+        <dd>This error signifies that the scope of the Certificate Revocation List (CRL) does not match with the certificate being checked.</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNSUPPORTED_EXTENSION_FEATURE">
+        <dt>Unsupported extension feature</dt>
+        <dd>This error occurs when a certificate extension feature is recognized but not supported or is unimplemented in the current context.</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNNESTED_RESOURCE">
+        <dt>Unnested resource</dt>
+        <dd>This error indicates that a resource in the certificate is not properly nested or structured as per the required specifications.</dd>
+    </dl>
+    <dl id="X509_V_ERR_PERMITTED_VIOLATION">
+        <dt>Permitted violation</dt>
+        <dd>This error signifies a violation of permitted constraints in the certificate's configuration or structure.</dd>
+    </dl>
+    <dl id="X509_V_ERR_EXCLUDED_VIOLATION">
+        <dt>Excluded violation</dt>
+        <dd>This error occurs when the certificate contains elements or configurations that are explicitly excluded in its constraints.</dd>
+    </dl>
+    <dl id="X509_V_ERR_SUBTREE_MINMAX">
+        <dt>Subtree min/max</dt>
+        <dd>This error indicates an issue with the minimum or maximum bounds in a certificate's subtree, often related to name constraints.</dd>
+    </dl>
+    <dl id="X509_V_ERR_APPLICATION_VERIFICATION">
+        <dt>Application verification failure</dt>
+        <dd>An application-specific error</dd>
+        <dd>This will never be returned unless explicitly set by an application</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNSUPPORTED_CONSTRAINT_TYPE">
+        <dt>Unsupported constraint type</dt>
+        <dd>This error signifies that the certificate contains a constraint type that is recognized but not supported in the current context.</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNSUPPORTED_CONSTRAINT_SYNTAX">
+        <dt>Unsupported constraint syntax</dt>
+        <dd>This error occurs when the syntax of a constraint in the certificate is recognized but not supported or is incorrectly formatted.</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNSUPPORTED_NAME_SYNTAX">
+        <dt>Unsupported name syntax</dt>
+        <dd>This error indicates that the name syntax in the certificate is not supported or is incorrectly formatted.</dd>
+    </dl>
+    <dl id="X509_V_ERR_CRL_PATH_VALIDATION_ERROR">
+        <dt>CRL path validation error</dt>
+        <dd>This error occurs during the validation of the Certificate Revocation List (CRL) path, indicating a failure in the validation process.</dd>
+    </dl>
+    <dl id="X509_V_ERR_PATH_LOOP">
+        <dt>Path loop</dt>
+        <dd>This error signifies that a loop has been detected in the certificate path, which is not permissible for valid certificate chains.</dd>
+    </dl>
+    <dl id="X509_V_ERR_SUITE_B_INVALID_VERSION">
+        <dt>Suite B invalid version</dt>
+        <dd>This error occurs when a certificate uses a Suite B security level but has an invalid version.</dd>
+    </dl>
+    <dl id="X509_V_ERR_SUITE_B_INVALID_ALGORITHM">
+        <dt>Suite B invalid algorithm</dt>
+        <dd>This error indicates that the algorithm used in a Suite B certificate is not valid.</dd>
+    </dl>
+    <dl id="X509_V_ERR_SUITE_B_INVALID_CURVE">
+        <dt>Suite B invalid curve</dt>
+        <dd>This error occurs when a Suite B certificate uses an invalid elliptic curve.</dd>
+    </dl>
+    <dl id="X509_V_ERR_SUITE_B_INVALID_SIGNATURE_ALGORITHM">
+        <dt>Suite B invalid signature algorithm</dt>
+        <dd>This error signifies that the signature algorithm used in a Suite B certificate is not valid.</dd>
+    </dl>
+    <dl id="X509_V_ERR_SUITE_B_LOS_NOT_ALLOWED">
+        <dt>Suite B LOS not allowed</dt>
+        <dd>This error indicates that the Level of Security (LOS) specified in a Suite B certificate is not allowed.</dd>
+    </dl>
+    <dl id="X509_V_ERR_SUITE_B_CANNOT_SIGN_P_384_WITH_P_256">
+        <dt>Suite B cannot sign P-384 with P-256</dt>
+        <dd>This error occurs when a Suite B certificate attempts to sign using P-384 curve with a key from the P-256 curve, which is not permissible.</dd>
+    </dl>
+    <dl id="X509_V_ERR_HOSTNAME_MISMATCH">
+        <dt>Hostname mismatch</dt>
+        <dd>This error signifies a mismatch between the hostname and the name specified in the certificate.</dd>
+    </dl>
+    <dl id="X509_V_ERR_EMAIL_MISMATCH">
+        <dt>Email mismatch</dt>
+        <dd>This error occurs when there is a mismatch between the email address and the one specified in the certificate.</dd>
+    </dl>
+    <dl id="X509_V_ERR_IP_ADDRESS_MISMATCH">
+        <dt>IP address mismatch</dt>
+        <dd>This error indicates a mismatch between the IP address and the one specified in the certificate.</dd>
+    </dl>
+    <dl id="X509_V_ERR_DANE_NO_MATCH">
+        <dt>DANE no match</dt>
+        <dd>This error occurs when DANE TLSA records do not match the presented certificate.</dd>
+    </dl>
+    <dl id="X509_V_ERR_EE_KEY_TOO_SMALL">
+        <dt>EE key too small</dt>
+        <dd>This error is triggered when the end entity's public key is too small.</dd>
+    </dl>
+    <dl id="X509_V_ERR_CA_KEY_TOO_SMALL">
+        <dt>CA key too small</dt>
+        <dd>This error arises when the certificate authority's public key is too small.</dd>
+    </dl>
+    <dl id="X509_V_ERR_CA_MD_TOO_WEAK">
+        <dt>CA MD too weak</dt>
+        <dd>This error indicates that the message digest algorithm used by the CA is too weak.</dd>
+    </dl>
+    <dl id="X509_V_ERR_INVALID_CALL">
+        <dt>Invalid call</dt>
+        <dd>This error denotes an invalid call was made in the certificate verification process.</dd>
+    </dl>
+    <dl id="X509_V_ERR_STORE_LOOKUP">
+        <dt>Store lookup</dt>
+        <dd>This error occurs during a lookup operation in the certificate store.</dd>
+    </dl>
+    <dl id="X509_V_ERR_NO_VALID_SCTS">
+        <dt>No valid SCTs</dt>
+        <dd>This error is triggered when there are no valid Signed Certificate Timestamps (SCTs).</dd>
+    </dl>
+    <dl id="X509_V_ERR_PROXY_SUBJECT_NAME_VIOLATION">
+        <dt>Proxy subject name violation</dt>
+        <dd>This error indicates a violation in the proxy certificate's subject name.</dd>
+    </dl>
+    <dl id="X509_V_ERR_OCSP_VERIFY_NEEDED">
+        <dt>OCSP verify needed</dt>
+        <dd>This error means that OCSP verification is required for the certificate.</dd>
+    </dl>
+    <dl id="X509_V_ERR_OCSP_VERIFY_FAILED">
+        <dt>OCSP verify failed</dt>
+        <dd>This error occurs when the OCSP (Online Certificate Status Protocol) verification process fails.</dd>
+    </dl>
+    <dl id="X509_V_ERR_OCSP_CERT_UNKNOWN">
+        <dt>OCSP cert unknown</dt>
+        <dd>This error signifies that the certificate status is unknown in the OCSP response.</dd>
+    </dl>
+    <dl id="X509_V_ERR_SIGNATURE_ALGORITHM_MISMATCH">
+        <dt>Signature algorithm mismatch</dt>
+        <dd>This error indicates a mismatch in the signature algorithms between the certificate and the signature.</dd>
+    </dl>
+    <dl id="X509_V_ERR_NO_ISSUER_PUBLIC_KEY">
+        <dt>No issuer public key</dt>
+        <dd>This error is reported when the issuer's public key is not found.</dd>
+    </dl>
+    <dl id="X509_V_ERR_UNSUPPORTED_SIGNATURE_ALGORITHM">
+        <dt>Unsupported signature algorithm</dt>
+        <dd>This error occurs when the signature algorithm used is not supported.</dd>
+    </dl>
+    <dl id="X509_V_ERR_EC_KEY_EXPLICIT_PARAMS">
+        <dt>EC key explicit parameters</dt>
+        <dd>This error arises when there are explicit parameters in the EC key that are not supported.</dd>
+    </dl>
+</div>
+
+	</body>
+</HTML>

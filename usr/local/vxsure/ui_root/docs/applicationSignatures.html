@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Application Signatures</title>
+	<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+	<nav class="top"><a href="index.html">Documentation</a> · <a href="reqProfiles.html">Request Types</a> · <a href="profiles.html">Access Profiles</a></nav>
+	<h1>Application Signatures</h1>
+	<p>The <strong>Application Signatures</strong> section (<code>vxsure-applicationSignatures(5)</code>) identifies which client application is generating each HTTP request and attaches Application Signature values to it (For example: Webmail, BitTorrent, Chrome). Other sections match those signature values with an exact string comparison — especially <a href="profiles.html">Access Profiles</a> (Request Types field) and <a href="reqProfiles.html">Request Types</a>.</p>
+	<div class="note">
+		Vendor signature databases download on the appliance update schedule. See <a href="startup.html">startup.ini</a> UPDATE settings, <a href="feeds.html">Cloud / categorisation feeds</a>, and <a href="subscription.html">Subscription</a> (expired subscription skips all signature processing).
+	</div>
+
+	<h2>How it works</h2>
+
+	<h3>Processing order</h3>
+	<ol>
+		<li>If the appliance's subscription has expired, processing is skipped entirely for that connection.</li>
+		<li>Prior application signatures and request types are cleared.</li>
+		<li>Built-in signatures may be added: <code>IPV4 Host</code>, <code>IPV6 Host</code>, <code>Cross Site Request</code>.</li>
+		<li><strong>Application Signatures List</strong> is walked top to bottom. <strong>Every</strong> enabled entry whose tests pass may add or remove signatures — there is no first-match stop.</li>
+		<li>Signatures from earlier entries in the same pass are visible to later entries via the <strong>Application signatures</strong> prerequisite field.</li>
+		<li>The final set of signatures becomes the connection's recognized request types and is logged as application signatures.</li>
+	</ol>
+
+	<h3>Global Enabled behavior</h3>
+	<p>The section global <strong>Enabled</strong> switch is stored in configuration but request-time matching checks only each entry's own <strong>Enabled</strong> flag. Per-entry Enabled off skips that entry; toggling the global switch does not, by itself, turn entry evaluation on or off — an individually enabled entry keeps running regardless of this setting.</p>
+
+	<h3>Inner filter order (per entry)</h3>
+	<p>For each enabled entry, filters run in fixed order; any failure skips to the next entry:</p>
+	<ol>
+		<li><strong>Application signatures</strong> — a prerequisite condition on signatures already present (exact match, or with <code>!</code>, absent) — the same mechanism used by Access Profiles.</li>
+		<li><strong>Method</strong>, <strong>Protocol</strong> — exact; missing header when field set → skip entry.</li>
+		<li><strong>Mime type</strong> — regex on request <code>Content-Type</code>.</li>
+		<li><strong>Port range list</strong>, post data size gates, <strong>File</strong>, host/referer regex fields, <strong>User Agent</strong>, <strong>X-Forwarded-For</strong>, <strong>Request header pattern</strong>.</li>
+		<li>On match: add <strong>Added application signatures</strong> and <strong>category</strong> values; remove listed <strong>Removed application signatures</strong>.</li>
+	</ol>
+	<div class="warn">
+		<strong>Post data size:</strong> Minimum Post Data Size and Maximum Post Data Size are optional gates on the request's <code>Content-Length</code>, active only when explicitly turned on. Their runtime behavior is the reverse of what the names suggest: when active, Minimum skips the entry when Content-Length is <em>greater than</em> the configured value (a ceiling, not a floor), and Maximum skips the entry when Content-Length is <em>less than</em> the configured value (a floor, not a ceiling). Neither check applies when no Content-Length header is present.
+	</div>
+	<div class="warn">
+		<strong>URL commands</strong> are loaded from configuration but not evaluated — leave blank.
+	</div>
+
+	<h3>Application Categories List</h3>
+	<p>Category definition entries are loaded into an in-memory list used for UI autocomplete and configuration export. Runtime category values come from the <strong>category</strong> field on Application Signatures List entries, not from the Categories list alone.</p>
+
+	<h2>Examples</h2>
+	<div class="example">
+		<h3>Mark webmail traffic from a vendor entry</h3>
+		<p>Vendor database entry matches host and User-Agent; adds <code>Webmail</code>.</p>
+		<p><strong>Result:</strong> Access Profiles matching Request Types or application signature <code>Webmail</code> apply webmail policy.</p>
+	</div>
+	<div class="example">
+		<h3>A custom entry layered on top of a vendor entry</h3>
+		<ul>
+			<li>Prerequisite <code>Webmail</code>, Host Name <code>mail\.partner\.com</code></li>
+			<li>Added application signatures <code>Partner-Webmail</code></li>
+		</ul>
+		<p><strong>Result:</strong> only partner webmail gets the extra signature; generic webmail keeps <code>Webmail</code> only.</p>
+	</div>
+	<div class="example">
+		<h3>A category value for reporting</h3>
+		<p>On match, <strong>category</strong> <code>SocialMedia</code> is added to application signatures (using the same signature mechanism).</p>
+		<p><strong>Result:</strong> policies and logs can match category name <code>SocialMedia</code> without a separate Categories list entry.</p>
+	</div>
+
+	<h2>How to verify</h2>
+	<ol>
+		<li>Check <strong>Reports → Modules Status</strong> for application signature load/download state.</li>
+		<li>Reproduce a request; read the Application Signatures column in Detailed logs.</li>
+		<li>Enable <strong>Trace Entry</strong> on an entry where available; confirm the signature in Native PROFILE logs.</li>
+		<li>Debug header <code>X-vxsure-Application-Signatures</code> when Send Debugging Headers To includes CLIENT — see <a href="debug-headers.html">Debug response headers</a>.</li>
+	</ol>
+
+	<h2>See also</h2>
+	<ul>
+		<li><a href="reqProfiles.html">Request Types</a></li>
+		<li><a href="profiles.html">Access Profiles</a></li>
+		<li><a href="subscription.html">Subscription</a></li>
+		<li><a href="feeds.html">Cloud / categorisation feeds</a></li>
+		<li><a href="logging.html">Logging and troubleshooting</a></li>
+	</ul>
+	<p>CLI: <code>man vxsure-applicationSignatures</code></p>
+</body>
+</html>

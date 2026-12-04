@@ -1,0 +1,237 @@
+.TH vxsure-PROFILES 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-profiles \- Access Profiles content-policy engine
+.SH DESCRIPTION
+.B Access Profiles
+is vxsure's central content-policy engine: the section that decides
+.I what
+an already-connected client may fetch.
+.B Access restrictions
+decides
+.I whether
+a client may connect to vxsure at all; Access Profiles only ever sees
+connections that have already been let through. It is the one place that
+pulls together every other signal \(em who the user is, what time it is,
+what kind of request or response this is, and what category the
+destination belongs to \(em into a single Allow/Deny decision, which makes
+it the primary section for blocking phishing, malware, data exfiltration,
+and general misuse of web access.
+.PP
+Access Profiles reads labels produced by other sections (Time Profiler,
+Request Types, Response Types, domain Categories, and the User-Groups
+built by Access restrictions), and can add its own
+.B Profile
+labels on top. Every matching entry also sets an
+.B Action:
+ALLOW, DENY, DO NOT BYPASS, or INHERIT.
+.PP
+.B Unlike Access restrictions (first match wins), Access Profiles evaluation
+.B is cumulative.
+Every enabled entry \(em in both Default Policies and Secondary Policies
+\(em is tested in order, and every one that matches is applied. A later
+entry can add to, remove from, or override what an earlier entry set. A
+broad DENY early in the list is therefore not necessarily final: a later,
+more specific ALLOW can still override it. The recommended shape is
+usually to deny broadly first, then carve out specific exceptions after.
+.SH HOW IT WORKS
+.IP "1." 3
+At the start of evaluation, a connection's running Action is set to ALLOW
+and its Profile labels are cleared and rebuilt from scratch.
+.IP "2." 3
+vxsure walks
+.B Default Policies
+top to bottom. Every enabled entry whose match fields all fit the
+connection is applied \(em not just the first one.
+.IP "3." 3
+vxsure then walks
+.B Secondary Policies
+top to bottom, the same cumulative way. Because Default Policies has
+already run, a Secondary Policies entry can match on Profile labels a
+Default Policies entry just added.
+.IP "4." 3
+For each entry, gates are tested in this order: the appliance instance the
+entry applies to, the Profiles already on the connection, the Time
+Schedule, the website Categories, the Request Types, the User-Groups, and
+the Response Types. Every non-blank gate must fit the connection, or the
+entry is skipped entirely.
+.IP "5." 3
+.B Response Types
+is a special gate: it can only be known once the destination has replied,
+so an entry that sets it is skipped at request time and only takes effect
+once a real response exists. This is why the same connection is evaluated
+by Access Profiles more than once \(em once before the destination is
+contacted, and again after response headers (and, in some configurations,
+the response body) arrive.
+.IP "6." 3
+Once an entry's gates all fit, vxsure adds any labels in
+.B Added Profiles ,
+then removes any labels in
+.B Removed profiles
+(an entry can add one label and remove a different one in the same pass,
+but cannot remove a label it just added). If the entry's Action is not
+INHERIT and differs from the connection's current Action, the Action is
+updated.
+.IP "7." 3
+INHERIT is the "label only" action: it lets an entry add or remove Profile
+labels for later entries to match on, without touching the Allow/Deny
+outcome.
+.IP "8." 3
+After every entry in both lists has been tested, if the final Action is
+ALLOW the connection proceeds and every downstream section sees the final
+Profile labels. If the final Action is DENY or DO NOT BYPASS, the
+connection is blocked with an HTTP 451 response and the matching entry's
+Comment is shown as the block reason.
+.IP "9." 3
+DENY and DO NOT BYPASS differ in strength. A DENY can be soft: if Access
+restrictions granted the connection
+.B Allow bypassing ,
+a temporary bypass cookie may be offered or already honored. DO NOT BYPASS
+is a hard block \(em no bypass cookie is offered or honored, regardless of
+what Access restrictions granted.
+.SH SCHEMA FIELDS
+.SS Entry fields (Default Policies and Secondary Policies)
+.TP
+.B Enabled
+Disabled entries are skipped entirely; they never match and never affect
+the connection.
+.TP
+.B Comment
+Free text describing why the entry exists; also shown to the user as the
+block reason if this entry's Action sets DENY or DO NOT BYPASS.
+.TP
+.B Trace Entry
+When on, vxsure writes a native log line every time this entry adds or
+removes a Profile label. Meant to be switched off again once testing is
+done.
+.TP
+.B Proxy instance
+A regular expression matched against this appliance's own hostname, for
+deployments where several instances share one configuration but should
+apply different entries. Blank applies on every instance.
+.TP
+.B Applicable Profiles
+Restricts the entry to connections that already carry one of the listed
+Profile labels, from an earlier entry in this pass or an earlier section.
+A
+.I !
+prefix negates a value. Blank ignores this gate.
+.TP
+.B Time Schedule
+Restricts the entry to connections already carrying a matching label from
+Time Profiler. Same blank/negation rules as Applicable Profiles.
+.TP
+.B User Groups
+Restricts the entry to connections carrying one of the listed User-Groups
+from Access restrictions. If set but the connection has no User-Groups at
+all, the entry is skipped \(em setting this field never by itself forces a
+login prompt.
+.TP
+.B Request Types
+Restricts the entry to connections already carrying a matching label from
+Request Types.
+.TP
+.B Categories
+Restricts the entry to connections whose website category (and, when
+referer categorization is enabled, referer category) matches one of the
+listed values. An uncategorized connection is tested as uncategorized.
+.TP
+.B Response Types
+Restricts the entry to connections already carrying a matching label from
+Response Types. If set, the entry is skipped until a response actually
+exists, and also skipped for a response confirmed empty (not chunked,
+Content-Length zero).
+.TP
+.B Action
+ALLOW, DENY, DO NOT BYPASS, or INHERIT. Only changes the connection's
+running Action when it differs from the current Action and is not
+INHERIT.
+.TP
+.B Added Profiles
+Profile labels appended to the connection when this entry matches; a
+label already present is not duplicated.
+.TP
+.B Removed profiles
+Profile labels removed from the connection when this entry matches,
+applied after Added Profiles on the same entry.
+.SS Subsections
+.TP
+.B Default Policies
+Evaluated first, for every connection, on every pass.
+.TP
+.B Secondary Policies
+Evaluated after Default Policies, using the Profile labels and Action
+Default Policies left behind. The natural home for scoped exceptions
+layered on top of a broad Default Policies DENY.
+.SH EXAMPLES
+.TP
+Org-wide deny with a scoped exception
+Default Policies: one entry, all match fields blank, Action
+.B DENY ,
+Comment "Internet access requires an approved exception." Secondary
+Policies: one entry below it, User Groups set to a specific department's
+group and Request Types set to a specific label, Action
+.B ALLOW .
+For example: a Finance User-Group entry reaches the company's banking
+portals while everyone else stays denied by the Default Policies entry.
+.TP
+Label now, decide later
+Default Policies: an entry with User Groups set to a Guest group, Added
+Profiles
+.I guest-traffic ,
+Action
+.B INHERIT .
+Secondary Policies: an entry with Applicable Profiles
+.I guest-traffic ,
+Categories set to a risk-relevant category, Action
+.B DENY .
+Guests are labeled early without changing the outcome; a later entry
+combines that label with a category match to make the actual decision.
+.TP
+Combining Request Types and Response Types
+Secondary Policies: one entry with Request Types set to a broad "video
+destination" label, Action
+.B ALLOW ;
+a second entry below it with a more specific "video playback" label,
+Action
+.B DENY .
+Permits browsing and searching a video destination while blocking actual
+playback \(em something a flat category allow/deny cannot express.
+.TP
+Soft deny vs. hard deny
+Default Policies: an entry matching an uncategorized destination, Action
+.B DENY .
+Secondary Policies: an entry matching a known-malicious category, Action
+.B DO NOT BYPASS .
+A user hitting the uncategorized-site DENY can click through on a bypass
+cookie if their Access restrictions entry granted Allow bypassing; a user
+hitting the malicious-category DO NOT BYPASS entry gets no such option.
+.SH VERIFICATION
+.IP \(bu 2
+Turn on
+.B Trace Entry
+on the entry you expect to match, then generate a matching request.
+.B Reports \(-> Detailed logs
+should show the added or removed Profile labels.
+.IP \(bu 2
+If a label you expected is missing, check whether an earlier entry's
+gates actually fit the connection \(em a skipped entry contributes
+nothing.
+.IP \(bu 2
+To confirm cumulative behavior, place a DENY entry in Default Policies and
+a narrower ALLOW entry below it in Secondary Policies, and verify the
+connection is allowed when it matches the narrower entry.
+.IP \(bu 2
+For a Response Types-gated entry, confirm it has no effect at request
+time and only takes effect once a real response exists.
+.IP \(bu 2
+When a block is unexpected, check the Comment shown as block reason and
+whether the Action was DENY (soft) or DO NOT BYPASS (hard).
+.SH SEE ALSO
+.BR vxsure-access (5),
+.BR vxsure-reqProfiles (5),
+.BR vxsure-respProfiles (5),
+.BR vxsure-timeProfiles (5),
+.BR vxsure-templates (5),
+.BR vxsure-category-editor (5),
+.BR vxsure (7),
+.BR vxsure-logging (7)

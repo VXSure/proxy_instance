@@ -1,0 +1,15 @@
+	$TTL 300
+	@       IN      SOA     ns.local. root.local. (
+							2026072002 ; Serial (Updated)
+							3600       ; Refresh
+							900        ; Retry
+							604800     ; Expire
+							300        ; Negative Cache TTL
+							)
+
+	@       IN      NS      ns.local.
+
+	ns.local.         IN      A       127.0.0.1
+
+	*.in.dnsbl.org.   IN      A       1.2.3.4
+	in.dnsbl.org.     IN      A       1.2.3.4

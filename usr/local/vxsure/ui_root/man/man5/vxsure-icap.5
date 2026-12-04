@@ -1,0 +1,116 @@
+.TH vxsure-ICAP 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-icap \- external ICAP scanning and adaptation service integration
+.SH DESCRIPTION
+.B ICAP
+sends HTTP request or response bodies to an external ICAP server for
+scanning or modification. It is the integration point for third-party
+security tools that speak the ICAP protocol \(em typical uses include an
+external antivirus engine, a dedicated DLP appliance, or content-adaptation
+services \(em letting vxsure delegate inspection to specialized scanners
+rather than relying only on its own built-in engines.
+.PP
+If Access restrictions grants a connection the
+.B Bypass
+setting for ICAP, ICAP processing is skipped entirely for that connection.
+.SH HOW IT WORKS
+.TP
+.B Master switch
+If Enabled is off, ICAP processing is skipped for both uploads and
+downloads.
+.TP
+.B Hooks
+ICAP runs on two independent hooks: REQMOD for request (upload) bodies,
+and RESPMOD for response (download) bodies. An entry only participates in
+a given hook if its Applies to setting includes REQUESTS or RESPONSES.
+.TP
+.B Evaluation
+For the hook currently firing, enabled entries are walked top to bottom.
+An entry is eligible only if it matches Profiles, its Applies to flags
+cover the current hook, and it has a valid ICAP Service URL configured.
+The first eligible entry is used to call its configured ICAP server.
+.TP
+.B Response handling
+.RS
+.IP \(bu 2
+.B 204 No Content
+\(em clean. Processing stops here; no later entry is tried.
+.IP \(bu 2
+.B 200 OK
+with one of the configured Threat ID Header names present \(em a positive
+detection. The connection is blocked, or the content replaced, depending
+on the service. Processing stops on the first successful 200.
+.IP \(bu 2
+.B 5xx
+(server error) \(em the error template is shown and a "server failed"
+reason is logged.
+.IP \(bu 2
+Timeout or connection failure \(em this entry's attempt fails and the next
+matching entry is tried, giving a fallback ICAP server a chance to
+respond.
+.RE
+.TP
+.B No match
+If no entry is eligible for the current hook, ICAP simply does not run
+for that hook on this connection.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Master switch for both REQMOD (uploads) and RESPMOD (downloads)
+processing.
+.SS Policy entry fields
+.TP
+.B Profiles
+Connection must carry at least one listed Access Profile; blank matches
+every connection. Entries are tried in order until one returns 204
+(clean) or a positive 200 (threat/modify).
+.TP
+.B ICAP Timeout
+Seconds to wait for the ICAP server during connect and read/write. On
+timeout, this entry's attempt fails and the next matching entry is
+tried.
+.TP
+.B ICAP Service URL
+Full ICAP service URI, including host, port, and service path. For
+example:
+.I icap://127.0.0.1:1344/avscan
+.TP
+.B Applies to
+REQUESTS (participates in REQMOD, upload scanning) and/or RESPONSES
+(participates in RESPMOD, download scanning). An entry must include the
+flag matching the hook currently being processed to be eligible.
+.TP
+.B Threat ID Header
+One or more response header names to check when the ICAP server returns
+200 OK. The first of these headers present in the response supplies the
+threat name used for logging and the block template. If none of the
+configured headers are present, the reason is recorded as a missing
+threat header.
+.SH EXAMPLES
+.TP
+Scan downloads only
+Applies to RESPONSES, ICAP Service URL
+.IR icap://10.0.0.5:1344/respmod .
+Response bodies are sent to the ICAP server for RESPMOD; a 204 response
+allows the download through, a 200 response carrying a configured Threat
+ID Header blocks it.
+.TP
+Scan uploads before they leave the network
+Applies to REQUESTS, ICAP Service URL
+.IR icap://127.0.0.1:1344/reqmod .
+Uploaded content is scanned before being forwarded to the destination \(em
+useful as a data-loss-prevention or malware check on outbound traffic.
+.TP
+Primary server with a fallback
+Entry A (top): primary Service URL, ICAP Timeout 30. Entry B (below):
+backup Service URL, ICAP Timeout 60. If entry A's server times out,
+entry B is tried; if entry A responds 204, processing stops there and
+entry B is never tried for that request.
+.SH SEE ALSO
+.BR vxsure-access (5),
+.BR vxsure-dlp (5),
+.BR vxsure-clamav (5),
+.BR vxsure-integrations (7),
+.BR vxsure-logging (7),
+.BR vxsure (7)

@@ -1,0 +1,179 @@
+.TH vxsure-REWRITE 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-rewrite \- Content Modifier search-and-replace on headers and bodies
+.SH DESCRIPTION
+.B Content Modifier
+performs search-and-replace on HTTP headers and bodies using regular
+expressions. Use it to inject or strip cookies, remove sensitive header
+values before they reach a client or origin server, or modify page content
+in real time \(em For example: stripping a script tag or a tracking
+parameter out of a response before it reaches the browser.
+.SH HOW IT WORKS
+.IP "1." 3
+.B Master switch.
+If Enabled is off, none of the four hook points below run \(em headers and
+bodies pass through unmodified.
+.IP "2." 3
+Four independent hook points, each carrying its own set of eligible
+entries:
+.RS
+.IP \(bu 2
+.B CLIENT HEADER
+\(em outgoing request headers, before they leave vxsure toward the
+destination.
+.IP \(bu 2
+.B SERVER HEADER
+\(em response headers coming back from the destination, before they reach
+the client.
+.IP \(bu 2
+.B BODY
+\(em the response body itself.
+.IP \(bu 2
+.B POST DATA
+\(em the uploaded request body (form posts and file uploads), before it
+is forwarded onward.
+.RE
+.IP "3." 3
+.B Every matching entry applies \(em this is cumulative, not
+.B first\-match\-wins.
+For the hook currently firing, vxsure walks the enabled entries top to
+bottom and applies every entry that matches, not just the first. A later
+matching entry sees content already changed by an earlier one, so entry
+order can matter even though every match applies.
+.IP "4." 3
+What makes an entry eligible for a given pass: it must be Enabled; its
+Applies to flags must include the hook currently firing; its Profiles
+must match the connection (blank matches every connection); its Pattern
+must not be blank (a blank Pattern skips the entry outright, on every
+hook); and, for the BODY hook only, its MIME type field, if not blank,
+must match the response's actual Content-Type (a blank MIME type matches
+any body once the other conditions pass).
+.IP "5." 3
+On a match, every occurrence of Pattern in the selected header or body is
+replaced with Replace \(em not just the first occurrence. Replace can
+reference capture groups from Pattern.
+.IP "6." 3
+For the BODY hook, vxsure only buffers a response body when at least
+one enabled, matching BODY entry has a non-blank Pattern \(em bodies are
+not buffered needlessly when no BODY entry could possibly apply.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Master switch for all four hook points. When off, none of them modify
+headers or bodies. When on, every matching enabled entry applies, in list
+order.
+.SS Policy entry fields
+.TP
+.B Enabled
+When off, this entry is skipped on every hook. Other matching enabled
+entries still run.
+.TP
+.B Comment
+Operator notes only; does not affect matching.
+.TP
+.B Profiles
+Connection must carry at least one listed Access Profile (blank matches
+every connection). Every matching enabled entry applies, in order.
+.TP
+.B MIME type
+A regular expression matched against the response's Content-Type; used
+only for the BODY hook. For example:
+.I text/html ,
+.I ^image/ ,
+.I ^application/ ,
+or
+.I application/x\-shockwave\-flash .
+It is strongly recommended to set this to a specific MIME type \(em
+leaving it blank means every response body is checked.
+.TP
+.B Pattern
+The regular expression identifying the text to modify (required; a blank
+Pattern makes the entry a no-op on every hook). May be trailed with a
+.I /
+followed by flag characters, the way Perl-style regular expressions are,
+and must be if a
+.I /
+character appears anywhere else in the pattern.
+.TP
+.B Replace
+The replacement text used for every match of Pattern. Supports
+back-references to Pattern's capture groups.
+.TP
+.B Applies to
+Which of the four hook points (CLIENT HEADER, SERVER HEADER, BODY, POST
+DATA) this entry participates in. An entry can apply to more than one.
+.SH EXAMPLES
+.TP
+Injecting a cookie into outgoing requests
+Profiles
+.I UNSAFE_YOUTUBE ,
+Pattern
+.I Cookie: ([^\er\en]*) ,
+Replace
+.I Cookie: ; PREF=f2=8000000;\er\en ,
+Applies to
+.B CLIENT HEADER .
+For matching connections, the outgoing request's Cookie header is
+rewritten to inject a preference value before the request reaches the
+destination.
+.TP
+Stripping a response header
+Pattern matching the response's Server header value, Applies to
+.B SERVER HEADER .
+The Server header's value is replaced (or removed, depending on Replace)
+before the response reaches the client.
+.TP
+Modifying page content
+MIME type
+.I text/html ,
+Pattern and Replace targeting specific HTML content, Applies to
+.B BODY .
+The response body is buffered, every occurrence of Pattern in HTML
+responses is replaced, and the modified body is what reaches the client.
+.TP
+Two entries touching the same content
+Entry A (top): Pattern
+.I foo ,
+Replace
+.I bar ,
+Applies to
+.B BODY .
+Entry B (below): Pattern
+.I bar ,
+Replace
+.I baz ,
+Applies to
+.B BODY .
+For example: because every matching entry applies in order, entry A turns
+.I foo
+into
+.I bar ,
+and entry B then matches that same now-rewritten text and turns it into
+.I baz
+\(em the end result is
+.I foo
+becoming
+.I baz .
+Reversing the entry order would leave pre-existing occurrences of
+.I bar
+alone from entry B and only rewrite what entry A itself produces.
+.SH VERIFICATION
+.IP \(bu 2
+Enable the Content Modifier log level to see processing lines showing
+which hook point fired and which entry matched.
+.IP \(bu 2
+Capture the request or response before and after, using the Web UI's
+header viewer or a raw response inspection, to confirm the expected
+replacement happened.
+.IP \(bu 2
+If a rewritten value triggers a block in a downstream section, check
+.B Reports \(-> Detailed logs
+for that connection \(em content modifications run before later sections
+see the traffic.
+.SH SEE ALSO
+.BR vxsure-profiles (5),
+.BR vxsure-header-filtering (5),
+.BR vxsure-cookies-filtering (5),
+.BR vxsure (7),
+.BR vxsure-logging (7)

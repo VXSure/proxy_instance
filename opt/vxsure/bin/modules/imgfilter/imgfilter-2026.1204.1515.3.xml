@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<section>
+	<imgfilter>
+		<enabled>true</enabled>
+		<comment>Image analyzer</comment>
+		<parentgroup>security</parentgroup>
+		<subgroup>antivirus</subgroup>
+		<logo>fa-file-image-o</logo>
+		<wizard>0</wizard>
+		<type>section</type>
+		<flags>1</flags>
+		<desc><![CDATA[
+						<p><b>Image analyzer</b> scores <code>image/*</code> response and upload bodies and blocks or debug-replaces content above a threshold.</p>
+						<p>Blocked images can be replaced with a template (default checkered box).</p>
+						<dl>
+							<dt>Enabled / Default template</dt>
+							<dd>Master switch and fallback template when a policy row leaves Template blank.</dd>
+							<dt>Filtering policies</dt>
+							<dd>Profile rows; <b>first</b> match wins. Bypass skips scanning; Debug blurs/annotates instead of a block template on responses.</dd>
+						</dl>
+						<ol>
+							<li>Only parts with MIME type starting with <code>image/</code> are scanned (images smaller than 50×50 are skipped).</li>
+							<li>Engine score is compared to Threshold; block when score ≥ threshold.</li>
+							<li>Template order: row Template → Default template → <code>checkeredgif</code>.</li>
+						</ol>
+				]]></desc>
+		<global>
+			<enabled n="0">
+				<comment>Enabled</comment>
+				<value>imgfilter_enable</value>
+				<type>BOOL</type>
+				<desc><![CDATA[
+								<p>When enabled and the image library is initialized, matching <code>image/*</code> content is scored. When disabled, imgfilter hooks are skipped.</p>
+							]]></desc>
+			</enabled>
+			<!--libpath n="1">
+						<comment>Library path</comment>
+						<value>/opt/vxsure/modules/imgfilter/imgfilter</value>
+						<type>STRING</type>
+						<desc>
+						<![CDATA[
+						Path to imgfilter libraries.
+						]]>
+						</desc>
+					</libpath-->
+			<dtempl n="1">
+				<comment>Default template</comment>
+				<value/>
+				<type>STRING</type>
+				<desc><![CDATA[
+								<p>Template name used when a blocked image's policy row leaves Template blank.</p>
+								<p>If blank, vxsure uses <code>checkeredgif</code> (checkered replacement image).</p>
+							]]></desc>
+			</dtempl>
+		</global>
+		<select>
+			<imgfilter_enable>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Disable image scanning.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable image scanning.
+								]]></desc>
+				</TRUE>
+			</imgfilter_enable>
+			<enabled>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Disable this entry.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable this entry.
+								]]></desc>
+				</TRUE>
+			</enabled>
+			<bypass>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Bypass Image Scanning is off — matching profiles are scanned normally.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Bypass Image Scanning is on — matching profiles skip imgfilter (no buffering or scoring).
+								]]></desc>
+				</TRUE>
+			</bypass>
+			<mode>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Normal mode — blocked images use the configured template (or checkeredgif).
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Debug mode — on responses, blur/annotate the image and swap it into the body instead of sending the block template (score ≥ threshold still marks the connection blocked).
+								]]></desc>
+				</TRUE>
+			</mode>
+		</select>
+		<template>
+			<entry>
+				<enabled n="0">
+					<comment>Enabled</comment>
+					<value>enabled</value>
+					<type>BOOL</type>
+					<desc><![CDATA[
+									<p>When disabled, this imgfilter row is skipped. First matching enabled row wins.</p>
+								]]></desc>
+				</enabled>
+				<comment n="1">
+					<comment>Comment</comment>
+					<value>This entry ...</value>
+					<type>MULTILINE_STRING</type>
+					<desc><![CDATA[
+									<p>Operator notes only. Does not affect matching unless this section states otherwise.</p>
+									<p>Comment is appended to the filter reason logged on block.</p>
+								]]></desc>
+				</comment>
+				<bypass n="2">
+					<comment>Bypass Image Scanning</comment>
+					<value>bypass</value>
+					<type>BOOL</type>
+					<desc><![CDATA[
+									<p>When enabled (TRUE), imgfilter does not buffer or scan images for matching profiles. When disabled, images are scored against Threshold.</p>
+								]]></desc>
+				</bypass>
+				<profiles n="3">
+					<comment>Profiles</comment>
+					<value>add_profiles</value>
+					<button>profiles</button>
+					<type>STRING_LIST</type>
+					<neg>1</neg>
+					<desc><![CDATA[
+									<p>Connection must have at least one listed profile (or leave blank for all). First match from the top sets threshold, bypass, debug, and template.</p>
+								]]></desc>
+				</profiles>
+				<threshold n="4">
+					<comment>Threshold</comment>
+					<value>0.0</value>
+					<type>DOUBLE</type>
+					<desc><![CDATA[
+									<p>Block when engine score is greater than or equal to this value. Tune engine sensitivity via this number.</p>
+									<p>Scale is roughly <b>-10</b> (unlikely inappropriate) through <b>0</b> (very likely). Example: threshold <code>-2</code> blocks less aggressively than <code>0</code>.</p>
+								]]></desc>
+				</threshold>
+				<template n="5">
+					<comment>Template</comment>
+					<value>checkeredgif</value>
+					<type>STRING</type>
+					<desc><![CDATA[
+									<p>Template shown when this row matches and score ≥ threshold (upload path always uses template; response Debug mode swaps blurred image instead).</p>
+									<p>If blank, Default template then <code>checkeredgif</code> apply.</p>
+								]]></desc>
+				</template>
+				<debugmode n="6">
+					<comment>Debug</comment>
+					<value>mode</value>
+					<type>BOOL</type>
+					<desc><![CDATA[
+									<p>When enabled, response images at or above threshold are blurred/annotated and returned in-place instead of the block template. Connection is still marked blocked.</p>
+								]]></desc>
+				</debugmode>
+			</entry>
+		</template>
+		<subsection>
+			<imgfilter>
+				<enabled>true</enabled>
+				<comment>Filtering policies</comment>
+				<template>entry</template>
+				<parentgroup>inherit</parentgroup>
+				<logo/>
+				<wizard_action>false</wizard_action>
+				<type>section</type>
+				<desc><![CDATA[
+						<p><b>Image analyzer</b> scores <code>image/*</code> response and upload bodies and blocks or debug-replaces content above a threshold.</p>
+						<p>Blocked images can be replaced with a template (default checkered box).</p>
+						<dl>
+							<dt>Enabled / Default template</dt>
+							<dd>Master switch and fallback template when a policy row leaves Template blank.</dd>
+							<dt>Filtering policies</dt>
+							<dd>Profile rows; <b>first</b> match wins. Bypass skips scanning; Debug blurs/annotates instead of a block template on responses.</dd>
+						</dl>
+						<ol>
+							<li>Only parts with MIME type starting with <code>image/</code> are scanned (images smaller than 50×50 are skipped).</li>
+							<li>Engine score is compared to Threshold; block when score ≥ threshold.</li>
+							<li>Template order: row Template → Default template → <code>checkeredgif</code>.</li>
+						</ol>
+				]]></desc>
+			</imgfilter>
+		</subsection>
+	</imgfilter>
+</section>

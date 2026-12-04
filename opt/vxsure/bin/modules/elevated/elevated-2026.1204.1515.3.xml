@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<section>
+	<elevated>
+		<enabled>true</enabled>
+		<comment>Elevated Privacy</comment>
+		<parentgroup>policies</parentgroup>
+		<subgroup>policymgr</subgroup>
+		<logo>fa-barcode</logo>
+		<wizard>0</wizard>
+		<type>section</type>
+		<flags>1</flags>
+		<desc><![CDATA[
+						<p><b>Elevated Privacy</b> reduces tracking of user activity across websites.</p>
+						<p>Without it, third-party cookies and related trackers can follow the user from site to site.</p>
+						<dl>
+							<dt>Enabled</dt>
+							<dd>Turn Elevated Privacy on or off.</dd>
+							<dt>Elevated policies</dt>
+							<dd>Entries that choose the privacy action for matching profiles.</dd>
+						</dl>
+						<ol>
+							<li>vxsure checks Elevated policies from top to bottom.</li>
+							<li>The first matching entry sets the action for that connection.</li>
+						</ol>
+				]]></desc>
+		<global>
+			<enabled n="0">
+				<comment>Enabled</comment>
+				<value>elevated_enable</value>
+				<type>BOOL</type>
+				<desc><![CDATA[
+								<p>When enabled, cross-site connections can have cookies and tracking headers stripped per policy. When disabled, processors exit without changes.</p>
+							]]></desc>
+			</enabled>
+		</global>
+		<template>
+			<entry>
+				<enabled n="0">
+					<comment>Enabled</comment>
+					<value>enabled</value>
+					<type>BOOL</type>
+					<desc><![CDATA[
+									<p>When disabled, this entry is skipped; the next matching entry may apply.</p>
+								]]></desc>
+				</enabled>
+				<comment n="1">
+					<comment>Comment</comment>
+					<value>This entry ...</value>
+					<type>MULTILINE_STRING</type>
+					<desc><![CDATA[
+									<p>Operator notes only. Does not affect matching unless this section states otherwise.</p>
+								]]></desc>
+				</comment>
+				<profiles n="2">
+					<comment>Profiles</comment>
+					<value>add_profiles</value>
+					<button>profiles</button>
+					<type>STRING_LIST</type>
+					<neg>1</neg>
+					<desc><![CDATA[
+									<p>Limit this entry to connections that already carry these Access Profiles. Blank matches every connection; a plain profile applies the entry only when it is present; a profile prefixed with <code>!</code> applies the entry only when it is absent. With several profiles listed, the first one that resolves — present, or explicitly absent — decides.</p>
+								]]></desc>
+				</profiles>
+				<action n="3">
+					<comment>Privacy Levels</comment>
+					<value>action_to_privacy</value>
+					<type>STRING_SELECT_ONE</type>
+					<desc><![CDATA[
+									<p>Privacy level applied when this entry matches (first match wins).</p>
+									<p><b>NOT-REQUIRED</b> — no stripping. <b>LOW</b> — drop third-party Cookie/Set-Cookie. <b>STANDARD</b> — cookies plus remove Referer/Origin on requests. <b>PARANOID</b> — standard plus remove User-Agent on requests (may break sites that vary content by browser).</p>
+									<p>For example: add an Access Profiles entry that grants a guest User-Group the built-in <code>ENFORCE PARANOID PRIVACY LEVEL</code> Access Profile, then add an entry here limited to that profile with Privacy Level <b>PARANOID</b> — guest traffic gets full tracking protection, while staff profiles stay unmatched (equivalent to <b>NOT-REQUIRED</b>) so their internal apps keep the cookies and referrer headers they depend on.</p>
+								]]></desc>
+				</action>
+			</entry>
+		</template>
+		<subsection>
+			<ELEVATED>
+				<enabled>true</enabled>
+				<comment>Elevated policies</comment>
+				<template>entry</template>
+				<parentgroup>inherit</parentgroup>
+				<logo/>
+				<wizard_action>false</wizard_action>
+				<type>section</type>
+				<desc><![CDATA[
+						<p><b>Elevated Privacy</b> reduces tracking of user activity across websites.</p>
+						<p>Without it, third-party cookies and related trackers can follow the user from site to site.</p>
+						<dl>
+							<dt>Enabled</dt>
+							<dd>Turn Elevated Privacy on or off.</dd>
+							<dt>Elevated policies</dt>
+							<dd>Entries that choose the privacy action for matching profiles.</dd>
+						</dl>
+						<ol>
+							<li>vxsure checks Elevated policies from top to bottom.</li>
+							<li>The first matching entry sets the action for that connection.</li>
+						</ol>
+				]]></desc>
+			</ELEVATED>
+		</subsection>
+		<select>
+			<elevated_enable>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Turn off Elevated Privacy processing on cross-site traffic.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Turn on Elevated Privacy for matching cross-site policies.
+								]]></desc>
+				</TRUE>
+			</elevated_enable>
+			<enabled>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Disable this entry.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable this entry.
+								]]></desc>
+				</TRUE>
+			</enabled>
+			<action_to_privacy>
+				<NOT-REQUIRED>
+					<comment>NOT-REQUIRED</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Select this to bypass Elevated Privacy enforcement entirely — no headers are stripped.
+								]]></desc>
+				</NOT-REQUIRED>
+				<LOW>
+					<comment>LOW</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Select this to drop third-party Cookie/Set-Cookie headers on cross-site traffic.
+								]]></desc>
+				</LOW>
+				<STANDARD>
+					<comment>STANDARD</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Select this to drop third-party cookies and also strip the Referer and Origin request headers.
+								]]></desc>
+				</STANDARD>
+				<PARANOID>
+					<comment>PARANOID</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Select this to drop third-party cookies, strip Referer/Origin, and also strip the User-Agent request header (may break sites that vary content by browser).
+								]]></desc>
+				</PARANOID>
+			</action_to_privacy>
+		</select>
+	</elevated>
+</section>

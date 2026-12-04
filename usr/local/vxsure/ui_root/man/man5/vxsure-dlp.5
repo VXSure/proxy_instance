@@ -1,0 +1,133 @@
+.TH vxsure-DLP 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-dlp \- Data Loss Prevention section
+.SH DESCRIPTION
+.B DLP
+(Data Loss Prevention) inspects content that users \fBupload\fR \(em it
+does not look at downloads. It exists to stop sensitive data from leaving
+the network through file uploads, web forms, or webmail attachments, and
+works in two layers that build on each other: a MIME\-based layer that
+matches on declared content type and sets an Allow/Deny/hard\-block
+action, and a content\-inspection layer (OCR and document text
+extraction) that scores the upload's actual text against keyword entries,
+escalating to a hard block once a threshold is crossed.
+.PP
+Because the MIME layer alone only looks at declared content type,
+administrators typically pair a MIME allow entry (For example: allowing
+spreadsheet uploads) with a matching destination restriction configured
+in Access Profiles \(em otherwise, allowing a common upload type through
+DLP is effectively a blanket permission to upload it anywhere.
+.SH HOW IT WORKS
+.IP "1." 3
+If Enabled is off, no upload is inspected by either layer.
+.IP "2." 3
+MIME layer, per uploaded part: vxsure walks the enabled DLP entries top
+to bottom, testing each entry's Upload Content type pattern against the
+part's detected MIME type. Unlike most policy lists in the product, this
+list is \fBlast\-match\-wins\fR: every matching enabled entry overwrites
+the running action as the walk continues, so the entry nearest the bottom
+among those that match is the one whose Action applies.
+.IP "3." 3
+If the action the MIME layer settled on is already DO NOT BYPASS, the
+upload is blocked immediately and the content\-inspection layer is
+skipped for this part.
+.IP "4." 3
+Otherwise, vxsure extracts text depending on the part: \fIimage/*\fR
+is OCR'd; modern zip\-based Office documents (\fI.docx\fR, \fI.xlsx\fR,
+\fI.pptx\fR) are unarchived for their real text, and any images embedded
+inside them are separately OCR'd; plain text parts are read directly.
+Legacy binary Office formats (\fI.doc\fR, \fI.xls\fR, \fI.ppt\fR) and PDF
+are not zip containers and pass through uninspected \(em a known
+limitation of today's content inspection, not a configuration gap.
+.IP "5." 3
+Whatever text was extracted is checked against every enabled keyword
+entry whose Profiles match the connection, for as long as the running
+score stays below Threshold; each matching entry adds its Weight.
+.IP "6." 3
+If the total score reaches Threshold, the outcome becomes DO NOT BYPASS
+regardless of what the MIME layer decided \(em even an upload the MIME
+layer explicitly allowed can be hard\-blocked once content matches
+enough keyword weight.
+.IP "7." 3
+DENY is a soft block: a connection with Allow bypassing and a valid
+bypass cookie can continue anyway. DO NOT BYPASS is a hard block that
+cannot be bypassed under any configuration.
+.IP "8." 3
+If Access restrictions grants the connection a Bypass for DLP, neither
+layer runs for that connection.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Master switch for both the MIME layer and the content\-inspection layer.
+.TP
+.B Threshold (threshold)
+Keyword\-weight total at which an upload's outcome escalates to DO NOT
+BYPASS, overriding whatever the MIME layer decided.
+.SS DLP policy entry fields (MIME layer)
+.TP
+.B Enabled
+Off skips this entry during MIME matching.
+.TP
+.B Comment
+Shown to the user as the block reason when this entry's Action is DENY
+or DO NOT BYPASS.
+.TP
+.B Profiles
+Connection must carry at least one listed Access Profile; blank matches
+every connection.
+.TP
+.B Upload Content type (mime)
+Regular expression matched against the detected MIME type of the
+uploaded part. Commas act as alternation. For example:
+\fIimage/,application/pdf\fR matches either image types or PDF. Blank
+matches every upload type. Because this list is last\-match\-wins, the
+entry nearest the bottom among matches applies.
+.TP
+.B Action (action)
+ALLOW, DENY, or DO NOT BYPASS, applied when this entry is the last match.
+The content\-inspection layer can still escalate ALLOW or DENY to DO NOT
+BYPASS; it never downgrades an existing DO NOT BYPASS.
+.SS OCR policy entry fields (content\-inspection layer)
+.TP
+.B Search For (keyword)
+Regular expression tested against the text extracted from the upload
+(OCR, Office\-document unarchiving, or a plain\-text part read directly).
+.TP
+.B Weight (score)
+Added to the running score on a match. A Weight of \fI0\fR effectively
+disables the entry's contribution.
+.SH EXAMPLES
+.TP
+Block PDF uploads outright
+Upload Content type \fIapplication/pdf\fR, Action DENY, Comment
+\fIPDF uploads are not permitted from this network\fR. Any matching
+upload part is blocked, with that comment shown as the reason.
+.TP
+Keyword threshold escalates an otherwise\-allowed upload
+Threshold \fI100\fR; MIME entry Upload Content type blank, Action ALLOW;
+OCR entry \fIconfidential\fR Weight \fI60\fR; OCR entry
+\fIinternal use only\fR Weight \fI50\fR. An uploaded image containing
+both phrases is initially allowed by the MIME layer but scores \fI110\fR
+once OCR runs, escalating to DO NOT BYPASS.
+.TP
+A legacy document format bypasses content inspection
+Threshold \fI100\fR; an OCR entry looking for a sensitive keyword; a user
+uploads a \fI.doc\fR file containing that keyword. The MIME layer's
+action for \fI.doc\fR applies, but the content\-inspection layer cannot
+open the legacy binary format, so the keyword is never seen or scored \(em
+a known limitation of pre\-2007 Office formats and PDF, not a
+misconfiguration.
+.TP
+Last match overriding an earlier allow
+Entry A: Upload Content type blank, Action ALLOW. Entry B (below A):
+Upload Content type \fIimage/\fR, Action DO NOT BYPASS. Image uploads
+match both, but entry B is last, so DO NOT BYPASS applies and
+content\-inspection is skipped for those uploads. Non\-image uploads
+match only entry A and remain subject to keyword scoring.
+.SH SEE ALSO
+.BR vxsure-access (5),
+.BR vxsure-profiles (5),
+.BR vxsure-templates (5),
+.BR vxsure (7),
+.BR vxsure-logging (7)

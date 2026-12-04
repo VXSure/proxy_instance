@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<section>
+	<icap>
+		<enabled>true</enabled>
+		<comment>ICAP</comment>
+		<parentgroup>security</parentgroup>
+		<subgroup>antivirus</subgroup>
+		<logo>fa-connectdevelop</logo>
+		<wizard>9</wizard>
+		<type>section</type>
+		<flags>1</flags>
+		<desc><![CDATA[
+						<p><b>ICAP</b> sends HTTP requests or responses to an external ICAP server for scanning or modification.</p>
+						<p>Typical uses include antivirus ICAP services, DLP adapters, and content adaptation.</p>
+						<dl>
+							<dt>Enabled</dt>
+							<dd>Master switch for ICAP REQMOD/RESPMOD processing.</dd>
+							<dt>ICAP</dt>
+							<dd>Policy rows with service URL, timeout, Applies to flags, and threat header names.</dd>
+						</dl>
+						<ol>
+							<li>vxsure walks enabled rows top to bottom for the current hook (REQUESTS or RESPONSES).</li>
+							<li>Each row must match profiles, Applies to, and have a valid ICAP service URL.</li>
+							<li>ICAP <b>204 No Content</b> means clean; processing stops with no block.</li>
+							<li>ICAP <b>200 OK</b> with a threat header match blocks or replaces content; first successful 200 stops further rows.</li>
+						</ol>
+				]]></desc>
+		<select>
+			<icap_enable>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Turn off ICAP REQMOD/RESPMOD processing.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Turn on ICAP processing for matching policy rows.
+								]]></desc>
+				</TRUE>
+			</icap_enable>
+			<enabled>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Disable this entry.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable this entry.
+								]]></desc>
+				</TRUE>
+			</enabled>
+			<which>
+				<REQUESTS>
+					<comment>REQUESTS</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Send client request (upload) bodies to ICAP REQMOD for this policy row.
+								]]></desc>
+				</REQUESTS>
+				<RESPONSES>
+					<comment>RESPONSES</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Send server response bodies to ICAP RESPMOD for this policy row.
+								]]></desc>
+				</RESPONSES>
+			</which>
+			<threat_strings>
+				<X-VIRUS-ID>
+					<comment>X-VIRUS-ID</comment>
+					<value>true</value>
+					<desc><![CDATA[
+									Include X-VIRUS-ID as a candidate threat header when ICAP returns 200.
+								]]></desc>
+				</X-VIRUS-ID>
+				<X-Infection-Found>
+					<comment>X-Infection-Found</comment>
+					<value>true</value>
+					<desc><![CDATA[
+									Include X-Infection-Found as a candidate threat header when ICAP returns 200.
+								]]></desc>
+				</X-Infection-Found>
+			</threat_strings>
+			<threat_string/>
+		</select>
+		<global>
+			<enabled n="0">
+				<comment>Enabled</comment>
+				<value>icap_enable</value>
+				<type>BOOL</type>
+				<desc><![CDATA[
+								<p>When enabled, matching ICAP policies run on uploads (REQMOD) and downloads (RESPMOD). When disabled, ICAP hooks are skipped.</p>
+							]]></desc>
+			</enabled>
+		</global>
+		<template>
+			<entry>
+				<enabled n="0">
+					<comment>Enabled</comment>
+					<value>enabled</value>
+					<type>BOOL</type>
+					<desc><![CDATA[
+									<p>When disabled, this ICAP row is skipped.</p>
+								]]></desc>
+				</enabled>
+				<comment n="1">
+					<comment>Comment</comment>
+					<value>This entry ...</value>
+					<type>MULTILINE_STRING</type>
+					<desc><![CDATA[
+									<p>Operator notes only. Does not affect matching unless this section states otherwise.</p>
+								]]></desc>
+				</comment>
+				<profiles n="2">
+					<comment>Profiles</comment>
+					<value>add_profiles</value>
+					<button>profiles</button>
+					<type>STRING_LIST</type>
+					<neg>1</neg>
+					<desc><![CDATA[
+									<p>Connection must have at least one listed profile (or leave blank for all). Rows are tried top to bottom until ICAP returns 204 (clean) or 200 (threat/modify).</p>
+								]]></desc>
+				</profiles>
+				<icaptimeout n="3">
+					<comment>ICAP Timeout</comment>
+					<value>60</value>
+					<type>INT</type>
+					<desc><![CDATA[
+									<p>Seconds to wait for the ICAP server during connect and read/write. On timeout, the ICAP attempt fails and vxsure tries the next matching row.</p>
+								]]></desc>
+				</icaptimeout>
+				<service_url n="4">
+					<comment>ICAP Service URL</comment>
+					<value/>
+					<type>STRING</type>
+					<desc><![CDATA[
+									<p>Full ICAP service URI including host, port, and service path.</p>
+									<p>Example: <code>icap://127.0.0.1:1344/avscan</code></p>
+								]]></desc>
+				</service_url>
+				<which n="5">
+					<comment>Applies to</comment>
+					<value>which</value>
+					<type>STRING_SELECT_MANY</type>
+					<desc><![CDATA[
+									<p><b>REQUESTS</b> — ICAP REQMOD on upload/request bodies. <b>RESPONSES</b> — ICAP RESPMOD on response bodies. Row must include the flag for the hook being processed.</p>
+								]]></desc>
+				</which>
+				<threat_string n="6">
+					<comment>Threat ID Header</comment>
+					<value>threat_strings,threat_string</value>
+					<type>STRING_LIST</type>
+					<desc><![CDATA[
+									<p>Response header name(s) to read when ICAP returns 200. First matching header in the ICAP response supplies the virus/threat name for logging and block templates.</p>
+									<p>If none match, the reason is recorded as missing threat header.</p>
+								]]></desc>
+				</threat_string>
+			</entry>
+		</template>
+		<subsection>
+			<icap>
+				<enabled>true</enabled>
+				<comment>ICAP</comment>
+				<template>entry</template>
+				<parentgroup>inherit</parentgroup>
+				<logo/>
+				<wizard_action>false</wizard_action>
+				<desc><![CDATA[
+						<p><b>ICAP</b> sends HTTP requests or responses to an external ICAP server for scanning or modification.</p>
+						<p>Typical uses include antivirus ICAP services, DLP adapters, and content adaptation.</p>
+						<dl>
+							<dt>Enabled</dt>
+							<dd>Master switch for ICAP REQMOD/RESPMOD processing.</dd>
+							<dt>ICAP</dt>
+							<dd>Policy rows with service URL, timeout, Applies to flags, and threat header names.</dd>
+						</dl>
+						<ol>
+							<li>vxsure walks enabled rows top to bottom for the current hook (REQUESTS or RESPONSES).</li>
+							<li>Each row must match profiles, Applies to, and have a valid ICAP service URL.</li>
+							<li>ICAP <b>204 No Content</b> means clean; processing stops with no block.</li>
+							<li>ICAP <b>200 OK</b> with a threat header match blocks or replaces content; first successful 200 stops further rows.</li>
+						</ol>
+				]]></desc>
+			</icap>
+		</subsection>
+	</icap>
+</section>

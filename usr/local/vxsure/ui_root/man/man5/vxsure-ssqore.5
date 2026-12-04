@@ -1,0 +1,42 @@
+.TH vxsure-SSQORE 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-ssqore \- SSqore URL categorization configuration
+.SH DESCRIPTION
+.B SSqore
+categorizes websites by querying vxsure's Content Categorisation Service
+(CCS) and adding category names to connections for Access Profiles and filters.
+.SH GLOBAL SETTINGS
+.TP
+.B Enabled
+When off, URL categorization is skipped.
+When on, host names are sent to CCS and categories merge into connection profiles.
+.TP
+.B Heuristic
+Stored in configuration but has no runtime effect in the current build.
+.SH PROCESSING
+During request profiling, SSqore resolves request (and referer) hosts against CCS.
+Results cache under
+.I /var/lib/vxsure/ssqore/cache .
+Uncategorized URLs may queue for retry.
+.SH BEHAVIOUR NOTE
+Only the
+.B Enabled
+switch controls SSqore behaviour; Heuristic is persisted but unused.
+.SH EXAMPLES
+.TP
+Cloud categories for profiles
+Enable SSqore with valid subscription and CCS connectivity; match categories in Access Profiles Secondary Policies.
+.SH LOGGING
+Enable CATEGORY for native SSqore lines.
+.SH FILES
+.TP
+.I /opt/vxsure/bin/sections/ssqore.xml
+Section fragment.
+.TP
+.I /var/lib/vxsure/ssqore/cache
+Category cache.
+.SH SEE ALSO
+.BR vxsure-feeds (7),
+.BR vxsure-profiles (5),
+.BR vxsure-category-editor (5),
+.BR vxsure-logging (7)

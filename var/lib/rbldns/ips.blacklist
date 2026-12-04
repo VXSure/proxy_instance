@@ -1,0 +1,15 @@
+# return 1.2.3.4 for unlisted IPs
+0.0.0.0/0 :1.2.3.4:IP is not listed
+
+# Default return payload for listed IPs
+:127.0.0.3:IP is blocked due to abuse
+
+# 1. Individual IPv4 addresses
+203.0.113.5
+198.51.100.42
+
+# 2. Entire subnets (CIDR notation) - blocks all 256 IPs at once
+192.0.2.0/24
+
+# 3. Custom return IP for a specific block
+185.0.0.0/8 :127.0.0.3:Known bulletproof hosting range

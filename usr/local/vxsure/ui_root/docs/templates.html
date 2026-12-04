@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Templates</title>
+	<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+	<nav class="top"><a href="index.html">Documentation</a> · <a href="profiles.html">Access Profiles</a> · <a href="tools.html">Tools</a></nav>
+	<h1>Templates</h1>
+	<p>The <strong>Templates</strong> section (<code>vxsure-templates(5)</code>) configures the named pages and files vxsure serves whenever it needs to show something other than the requested content — a block page, an error page, a placeholder image, or a notice. Other sections never embed page content themselves; they simply ask for a template <strong>by name</strong> (For example: a block page named <code>blocked</code>, or an error page named <code>error</code>), and this section resolves that name to an actual file. That indirection is what lets you replace vxsure's default block pages with your own branded versions without touching the sections that trigger them.</p>
+
+	<h2>How it works</h2>
+
+	<h3>Resolution order</h3>
+	<ol>
+		<li>Walk configured entries top-down.</li>
+		<li>Skip an entry that is disabled or whose Name is blank.</li>
+		<li><strong>Profiles</strong> gate must pass — the connection must already carry one of the listed Access Profiles (blank = any connection).</li>
+		<li>Case-insensitive Name match against the requested name — <strong>first matching enabled entry wins</strong>; later entries with the same Name are never reached for that request.</li>
+		<li>If no configured entry matches, vxsure falls back to its own built-in default page for that name, so a missing or misconfigured entry never results in a blank response.</li>
+	</ol>
+
+	<figure class="flowchart">
+		<figcaption>Template resolution</figcaption>
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" class="flowchart" role="img" aria-label="Template get flow">
+			<defs>
+				<marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+					<polygon points="0 0, 8 3, 0 6" fill="#444"/>
+				</marker>
+			</defs>
+			<rect class="box" x="120" y="8" width="240" height="36" rx="4"/>
+			<text class="label" x="240" y="30" text-anchor="middle">Template requested by name</text>
+			<line class="arrow" x1="240" y1="44" x2="240" y2="58"/>
+			<rect class="box" x="80" y="58" width="320" height="36" rx="4"/>
+			<text x="240" y="80" text-anchor="middle">Profiles gate → Name match</text>
+			<line class="arrow" x1="240" y1="94" x2="240" y2="108"/>
+			<rect class="boxOk" x="100" y="108" width="280" height="36" rx="4"/>
+			<text x="240" y="130" text-anchor="middle">First match — FILE or EXECUTABLE</text>
+			<line class="arrow" x1="240" y1="142" x2="240" y2="156"/>
+			<rect class="box" x="90" y="156" width="300" height="36" rx="4"/>
+			<text x="240" y="178" text-anchor="middle">Parsable? → substitute variables</text>
+			<line class="arrow" x1="240" y1="190" x2="240" y2="204"/>
+			<rect class="boxWarn" x="80" y="204" width="320" height="36" rx="4"/>
+			<text x="240" y="226" text-anchor="middle">No match → built-in default or error</text>
+		</svg>
+	</figure>
+
+	<h3>FILE vs EXECUTABLE</h3>
+	<dl>
+		<dt>FILE</dt>
+		<dd>Sends the static file's bytes, loaded from disk when the configuration was last applied, with the entry's Mime type and Response code. A blank Mime type defaults to a generic binary type.</dd>
+		<dt>EXECUTABLE</dt>
+		<dd>Runs the configured program at send time and forwards whatever HTTP response it produces on its standard output — including a status code and Content-Type the program supplies itself. Requires external program execution to be enabled on the appliance.</dd>
+	</dl>
+
+	<h3>Send</h3>
+	<p>The response uses whichever status code triggered the template, unless the entry's own Response code overrides it. vxsure adds an <code>X-vxsure-Template</code> header naming the template that was sent (visible when Send Debugging Headers To is on). Built-in HTML templates may inject a stylesheet.</p>
+
+	<h2>Examples</h2>
+	<div class="example">
+		<h3>Branded block page</h3>
+		<p><strong>Config:</strong> Name <code>company-block</code>, FILE, Parsable on, code 403.</p>
+		<p><strong>Result:</strong> Access Profiles Deny serves HTML with substituted variables.</p>
+	</div>
+	<div class="example">
+		<h3>Profile-specific block</h3>
+		<p><strong>Config:</strong> two entries share the same Name <code>blocked</code>; entry A Profiles <code>Staff</code> sits above entry B with blank Profiles.</p>
+		<p><strong>Result:</strong> connections carrying the Staff Access Profile get entry A's page when <code>blocked</code> is requested; every other connection falls through to entry B. The order matters — the more specific, Profile-gated entry must sit above the general one, or it will never be reached.</p>
+	</div>
+
+	<h2>How to verify</h2>
+	<ol>
+		<li>Trigger the block or notice you configured and confirm the expected page is shown.</li>
+		<li>Check native logs for template loading and "template not found" errors after a configuration change.</li>
+		<li>Check the <code>X-vxsure-Template</code> response header (visible when Send Debugging Headers To is on) to confirm which template name was actually sent.</li>
+	</ol>
+
+</body>
+</html>

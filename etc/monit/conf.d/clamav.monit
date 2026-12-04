@@ -1,0 +1,26 @@
+# Call chain: Removes ClamAV supervision from Monit's polling loop, preventing Monit from triggering
+# service stop/start scripts or unmonitor state transitions when antivirus is managed externally or disabled.
+# # ClamAV Daemon Process
+# check process clamav_daemon with pidfile /var/run/clamd.pid
+    # group clamav
+    # stop program = "/usr/sbin/service clamav-daemon stop"
+    # start program = "/usr/sbin/service clamav-daemon start"
+    # mode active
+
+# # VxSure LDB File
+# check file vxsure.ldb with path /var/lib/vxsure/content_signatures/vxsure.ldb
+    # group clamav
+    # start program = "/usr/sbin/service clamav-daemon reload-database"
+    # stop program = "/usr/bin/install -o clamav -g clamav -m 751 /var/lib/vxsure/content_signatures/vxsure.ldb /var/lib/clamav/"
+    # if not exist then exec "/usr/bin/touch /var/lib/vxsure/content_signatures/vxsure.ldb"
+    # if changed checksum then restart
+    # depends on clamav_daemon
+    # mode active
+
+# # Freshclam Process
+# check process freshclam with pidfile /var/run/freshclam.pid
+    # group freshclam
+    # start program = "/usr/sbin/service clamav-freshclam start"
+    # stop program = "/usr/sbin/service clamav-freshclam stop"
+    # if 2 restarts within 5 cycles then unmonitor
+    # mode active

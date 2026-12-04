@@ -1,0 +1,646 @@
+<!--
+  @brief Block bypass template shown when a user is given the option to override a block (e.g., via a bypass password or quota).
+  
+  **Backend-Correlation**: Served via `subscription_template` or `send_block_template` functions in `security.cpp` and `limits.cpp`.
+  
+  **Variable Injection**: The backend uses `variables_parse()` to inject values:
+  - `@REASON@`: The reason for the block, usually displayed as the page title.
+  - `@URL@`: The original URL requested by the client, preserved for the bypass submission.
+  - `@USERNAME@`: The authenticated user attempting the bypass.
+-->
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html>
+	<head>
+		<meta charset="utf-8">			
+		<title>@REASON@</title>
+        <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M16 2 28 6v9c0 7-5 12-12 15C9 27 4 22 4 15V6z%22 fill=%22%23016AF3%22/%3E%3Cpath d=%22M10 11l6 10 6-10%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E" />		
+		<style>			
+
+html{
+	background-color: #efefef;
+	max-width: 100%;
+	width: 100%;
+	height: 100%;
+}
+
+body{
+	font: 11px/1.5 Arial, Helvetica, sans-serif;
+	margin: 0;
+	width: 100%;
+	height: 100%;
+}
+
+
+table.main-content{
+	width: 100%;
+	height: 100%;
+	max-height: 80%;
+	max-width: 100%;
+	padding: 1em;
+	border: 1em solid transparent;
+}
+
+
+header{
+	background-color: #069;
+	width: 100%;
+}
+
+
+header h1{
+	.float: left;
+	font-size: 1.5em;
+	color: #fff;
+	float: right;
+	margin-right:1ex;
+}
+
+.image{
+    margin: 1ex;
+	width: auto;
+	height: 3em;
+}
+
+/*Form basic */
+
+.form-basic{
+	display: block;
+	box-shadow: 0px 1px 3px 0px rgba(0, 0, 0, 0.1);
+	background-color: #FFF;
+	box-sizing: border-box;
+	padding: 1em;
+
+}
+
+.form-basic .form-row{
+	text-align: left;
+	border: 1em solid transparent;
+}
+
+.form-basic .form-title-row{
+	text-align: center;
+	border: 1em solid transparent;
+}
+
+/* The form title */
+
+.form-basic h2{
+	display: inline-block;
+	box-sizing: border-box;
+	color:  #23395E;
+	border-bottom: 2px solid #6caee0;
+	margin: 0;
+}
+
+
+
+/* content */
+.form-basic .form-row > label span{
+	display: block;
+	.box-sizing: border-box;
+	color: #5F5F5F;
+	text-align: left;
+	vertical-align: top;
+	padding: 0 0 1em;
+}
+
+
+.form-basic .form-row > label p{  
+	display: inline;
+	font-weight: normal;
+}
+
+
+
+.form-basic input{
+	width: auto;
+}
+
+.form-basic button{
+	display: block;
+	border-radius: .1em;
+	background-color:  #6caee0;
+	color: #ffffff;
+	font-weight: bold;
+	box-shadow: 1px 2px 4px 0 rgba(0, 0, 0, 0.08);
+	padding: 1em;
+	border: 0ex;
+	cursor:pointer;
+	margin: 0ex;
+}
+
+.form-basic button:hover{
+	background-color:  #ff6a26; 
+}
+
+table.main-content tbody tr td {
+	vertical-align: top;
+}
+
+table.main-content tbody tr td.leftCol {
+	border-right: 1em solid transparent;
+	max-width: 50%;
+	width: 50%;
+}
+
+table.main-content tbody tr td.rightCol {
+	border-left: 1em solid transparent;
+}
+
+
+html body table.main-content tbody tr td.leftCol form#bypass_form.form-basic div#reco {
+	display: flex !important;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	border-bottom: 1em solid transparent;
+}
+
+table.main-content tbody tr td.leftCol form#bypass_form.form-basic div#reco div.item {
+	display: flex;
+	align-self: flex-start;
+	text-align: left;
+	border: 0;
+	border-right: 0.5em solid transparent;
+	border-bottom: 0.5em solid transparent;
+}
+
+table.main-content tbody tr td.leftCol form#bypass_form.form-basic div.notice {
+	font-weight: normal;
+	font-size: 0.9em;
+	color: #555555;
+	margin-bottom: 0.5em;
+}
+
+html body table.main-content tbody tr td.leftCol form#bypass_form.form-basic div.form-title-row h2 span.site {
+	color: #FF0000;
+	font-family: "lucida console", "terminal",  "system", "sans-serif";
+	letter-spacing: 0.1ex;
+}
+
+.hidden {
+	display: none ! important;
+}
+
+.reddy {
+	color: red ! important;
+}
+
+#username::before {
+    content: "UserName: ";
+}
+
+#filter::before {
+    content: "Filters: "; 
+}
+
+#filterreason::before {
+    content: "Filter Reason: "; 
+}
+
+#profiles::before {
+    content: "Profiles: "; 
+}
+
+#categories::before {
+    content: "Categories: "; 
+}
+
+#applications::before {
+    content: "Applications: "; 
+}
+
+#upload::before {
+    content: "Upload content type: "; 
+}
+
+#download::before {
+    content: "Download content type: "; 
+}
+
+#user_group::before {
+    content: "User group: "; 
+}
+
+#request_profiles::before {
+    content: "Request profiles: "; 
+}
+
+#response_profiles::before {
+    content: "Response profiles: "; 
+}
+
+#image::before {
+    content: "Image Score: "; 
+}
+
+#upload_limit::before {
+    content: "Upload Limit: "; 
+}
+
+
+
+#download_limit::before {
+    content: "Download Limit: "; 
+}
+
+#referer::before {
+    content: "Referer: "; 
+}
+
+#score::before {
+    content: "Score: "; 
+}
+
+#virus::before {
+    content: "Virus: "; 
+}
+			
+</style>
+
+
+
+</head>
+<body onload="builder();" >	
+	
+<header>
+<img border="0" class="image" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 100%22%3E%3Crect width=%22400%22 height=%22100%22 rx=%2210%22 fill=%22%23fff%22/%3E%3Cpath d=%22M44 14 74 24v24c0 18-12 30-30 38C26 78 14 66 14 48V24z%22 fill=%22%23016AF3%22/%3E%3Cpath d=%22M30 38l14 24 14-24%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%227%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Ctext x=%2290%22 y=%2256%22 font-family=%22Inter,Arial,Helvetica,sans-serif%22 font-size=%2242%22 font-weight=%22700%22 fill=%22%2309090B%22%3E%3Ctspan fill=%22%23016AF3%22%3EVx%3C/tspan%3ESure%3C/text%3E%3Ctext x=%2292%22 y=%2280%22 font-family=%22Inter,Arial,Helvetica,sans-serif%22 font-size=%2217%22 letter-spacing=%222%22 fill=%22%2352525B%22%3ESecure Web Gateway%3C/text%3E%3C/svg%3E">
+	<h1 >@HTTP_HOST@ BLOCKED!!</h1>
+</header>
+	
+<table class="main-content">
+	<tr>
+		<td class="leftCol">	
+
+		<form name="block_form" id="bypass_form" class="form-basic" method="post" action="http://vxsure.cfg/uhandler">        
+            <div class="form-title-row">
+                <h2>Do you want to access?<BR><span class="site">@HTTP_HOST@</span></BR></h2>				
+			</div>
+
+			<div class="form-row">
+				<input type="radio" name="access" value="0" checked> No
+				<br>
+				<input type="radio" name="access" value="1"> Yes
+				<br>
+			</div>
+			<div id="notice" class="notice">
+				If You Would Like To Suggest Re-Categorization for this site,<BR>please choose one or more of the following:
+			</div>
+			
+			<div id="reco" >
+			</div>			
+			
+            <div class="form-row">
+			    <input type="hidden"   name="URL" value="@URL@">
+				<input type="hidden"   name="TLD_DOMAIN" value="@TLD_DOMAIN@">
+				<input type="hidden"   name="COOKIE_VALUE" value="@COOKIE_VALUE@">
+				<input type="hidden"   name="handler" value="get_access">
+				<input type="hidden"   name="REQUEST_METHOD" value="@REQUEST_METHOD@">
+				<input type="hidden"   name="USER" value="@USER@">
+				<input type="hidden"   name="SUGGESTED" value="">
+                <button type="submit"  onclick="setCookie('@COOKIE_NAME@=@COOKIE_VALUE@');">Get access</button>
+			</div>
+            <div class="form-row" id="accident" onclick="goBack();">
+                Go Back! I am here by accident
+			</div>			
+			
+		</form>
+
+		</td>		
+		<td class="rightCol">
+			<div class="form-basic" id="show_reason">
+				<div class="form-title-row">	
+					<h2>@REASON@</h2>			
+				</div>     
+				<div class="form-row">
+					<label>
+						<span id="username">@USERNAME@</span>                
+					</label>
+					<label>
+						<span id="filter">@FILTER@</span>                
+					</label>
+					<label>
+						<span id="filterreason">@REASON@</span>                
+					</label>  				
+					<label>
+						<span id="profiles">@PROFILES@</span>                
+					</label>
+					<label>
+						<span id="categories">@CATEGORIES@</span>                
+					</label>
+					<label>
+						<span id="applications">@APPLICATION_SIGANTURES@</span>                
+					</label>
+					<label>
+					<span id="upload" >@UPLOAD_CONTENT_SIGNATURES@</span>                
+					</label>
+					<label>
+						<span id="download">@DOWNLOAD_CONTENT_SIGNATURES@</span>                
+					</label>
+					<label>
+						<span id="user_group">@USER_GROUPS@</span>                
+					</label>  
+					<label>
+						<span id="request_profiles">@REQUEST_PROFILES@</span>                
+					</label>
+					<label>
+						<span id="response_profiles">@RESPONSE_PROFILES@</span>                
+					</label>      
+					<label>
+						<span id="image">@IMAGESCORE@</span>                
+					</label>
+					<label>
+						<span id="upload_limit">@UPLOADLIMIT@</span>                
+					</label>
+					 <label>
+						<span id="download_limit">@DOWNLOADLIMIT@</span>                
+					</label>                
+					 <label>
+						<span id="referer">@REFERER@</span>                
+					</label>  
+					 <label>
+						<span id="score">@SCORE@</span>                
+					</label>
+					 <label>
+						<span id="virus">@VIRUSNAME@</span>                
+					</label>          
+				</div>
+			</div>
+					
+		</td>	
+	</tr>	
+</table>	
+  
+
+ 
+		
+	
+</body>
+<script type="text/javascript">
+function addClass(who, what) {
+    var element, arr;
+    element = document.getElementById(who);
+    arr = element.className.split(" ");
+    if (arr.indexOf(what) == -1) {
+        element.className += " " + what;
+    }
+}
+
+function builder()
+{
+	var _SUGGESTED=[@SUGGESTED@];
+	var arrayLength = _SUGGESTED.length;
+
+	if (arrayLength == 0) {
+		document.getElementById("notice").style.display = "none";
+	}	
+	
+	var container = document.getElementById("reco");
+	for (var i = 0; i < arrayLength; i++) {
+		var item = document.createElement("div");
+//		item.className += " item";
+		item.classList.add("item");
+		var input = document.createElement("input");
+		input.type = "checkbox";
+		input.name = _SUGGESTED[i];
+		input.value = 1;
+		input.checked = 0;
+		item.appendChild(input);
+		item.appendChild(document.createTextNode(_SUGGESTED[i]));		
+		container.appendChild(item);		
+	}
+	
+
+}
+
+
+
+function showVal()
+{
+	var x; var c = 0;
+	var categories = "";
+	var message = "Your Suggested Categorization: "
+	var _categories = [@SUGGESTED@];
+	var arrayLength = _categories.length;
+	for (var i = 0; i < arrayLength; i++)
+	{
+		x = document.getElementById("bypass_form").elements.namedItem(_categories[i]).checked;
+
+		if ( x != "1" )
+			continue;
+			
+		if (c > 0)
+			categories += ",";
+		
+		categories += _categories[i];
+		c++;
+	};
+	
+	message += categories;
+	
+	return categories;
+}
+
+
+function setCookie(value) {
+    
+	var x = document.getElementById("bypass_form").elements.namedItem("access").value;
+	document.getElementById("bypass_form").elements.namedItem("SUGGESTED").value = showVal();
+	return;
+	
+	if ( x == "1")
+		document.cookie = value;
+return;
+}
+
+function goBack() {
+alert("closing window");	
+
+	var ref = "@REFERER@";
+	window.location.assign(ref);	
+}
+
+
+if("@COOKIE_NAME@" == "" && "@COOKIE_VALUE@" == ""){
+document.getElementById('bypass_form').style.display = "none";
+document.getElementById("show_reason").style.marginLeft = "20ex";
+}
+
+
+var x = document.getElementById("accident").innerHTML;
+if (x == "" )
+	document.getElementById('accident').style.display = "none";
+//	addClass("accident", "hidden");
+
+
+
+x = document.getElementById("username").innerHTML;
+if (x == "" )
+	document.getElementById('username').style.display = "none";
+//	addClass("username", "hidden");
+	
+
+x = document.getElementById("filter").innerHTML;
+if (x == "" )
+	document.getElementById('filter').style.display = "none";
+//	addClass("filter", "hidden");
+
+
+x = document.getElementById("profiles").innerHTML;
+if (x == "" )
+	document.getElementById('profiles').style.display = "none";
+//	addClass("profiles", "hidden");
+
+
+x = document.getElementById("applications").innerHTML;
+if (x == "" )
+	document.getElementById('applications').style.display = "none";
+//	addClass("applications", "hidden");
+
+
+
+x = document.getElementById("upload").innerHTML;
+if (x == "" )
+	addClass("upload", "hidden");
+
+
+
+x = document.getElementById("download").innerHTML;
+if (x == "" )
+	document.getElementById("download").style.display = "none";
+//	addClass("download", "hidden");
+
+
+
+
+x = document.getElementById("user_group").innerHTML;
+if (x == "" )
+	document.getElementById('user_group').style.display = "none";
+//	addClass("user_group", "hidden");
+
+
+
+x = document.getElementById("image").innerHTML;
+if (x == "" )
+	document.getElementById('image').style.display = "none";
+//	addClass("image", "hidden");
+
+
+
+x = document.getElementById("upload_limit").innerHTML;
+if (x == "" )
+	document.getElementById('upload_limit').style.display = "none";
+//	addClass("upload_limit", "hidden");
+
+
+
+x = document.getElementById("download_limit").innerHTML;
+if (x == "" )
+	document.getElementById('download_limit').style.display = "none";
+//	addClass("download_limit", "hidden");
+
+
+
+x = document.getElementById("request_profiles").innerHTML;
+if (x == "" )
+	document.getElementById('request_profiles').style.display = "none";
+//	addClass("request_profiles", "hidden");
+
+
+
+x = document.getElementById("response_profiles").innerHTML;
+if (x == "" )
+	document.getElementById('response_profiles').style.display = "none";
+//	addClass("response_profiles", "hidden");
+
+
+
+
+x = document.getElementById("referer").innerHTML;
+if (x == "" )
+	document.getElementById('referer').style.display = "none";
+//	addClass("referer", "hidden");
+
+
+
+x = document.getElementById("score").innerHTML;
+if (x == "" )
+	document.getElementById('score').style.display = "none";
+//	addClass("score", "hidden");
+
+
+
+x = document.getElementById("virus").innerHTML;
+if (x == "" )
+	document.getElementById('virus').style.display = "none";
+//	addClass("virus", "hidden");
+
+x = document.getElementById("categories").innerHTML;
+if (x == "" )
+	document.getElementById('categories').style.display = "none";
+//	addClass("categories", "hidden");
+
+
+
+</script>
+<!--
+
+ACCESS_TIME=@ACCESS_TIME@
+ACTION=@ACTION@
+ARGUMENTS=@ARGUMENTS@
+AVSCANNER=@AVSCANNER@
+CLIENTID=@CLIENTID@
+CONFIG_FILE=@CONFIG_FILE@
+COOKIE_NAME=@COOKIE_NAME@
+COOKIE_VALUE=@COOKIE_VALUE@
+DNSBL_IP=@DNSBL_IP@
+DOWNLOADLIMIT=@DOWNLOADLIMIT@
+ENGINE_SENSITIVITY=@ENGINE_SENSITIVITY@
+FILTER=@FILTER@
+HTTP_FILE=@HTTP_FILE@
+HTTP_HOST=@HTTP_HOST@
+HTTP_METHOD=@HTTP_METHOD@
+HTTP_PORT=@HTTP_PORT@
+HTTP_PROTO=@HTTP_PROTO@
+IMAGESCORE=@IMAGESCORE@
+IMAGETHRESHOLD=@IMAGETHRESHOLD@
+IMAGE_DIM=@IMAGE_DIM@
+IMAGE_SIZE=@IMAGE_SIZE@
+INTERFACE=@INTERFACE@
+INTERFACE_REQUEST=@INTERFACE_REQUEST@
+IP=@IP@
+LIMIT_TYPE=@LIMIT_TYPE@
+MTIME=@MTIME@
+PAGE=@PAGE@
+PASSCOUNT=@PASSCOUNT@
+PORT=@PORT@
+REASON=@REASON@
+REFERER=@REFERER@
+REQUEST_METHOD=@REQUEST_METHOD@
+vxsure_INTERFACE=@vxsure_INTERFACE@
+SCAN_RESULT=@SCAN_RESULT@
+SCORE=@SCORE@
+SECTION=@SECTION@
+SIZE=@SIZE@
+THRESHOLD=@THRESHOLD@
+TIME=@TIME@
+TLD_DOMAIN=@TLD_DOMAIN@
+TRANSFERRED=@TRANSFERRED@
+UPLOADLIMIT=@UPLOADLIMIT@
+URL=@URL@
+USER=@USER@
+USERNAME=@USERNAME@
+VERSION=@VERSION@
+VIRUSNAME=@VIRUSNAME@
+PROFILES=@PROFILES@
+REQUEST_PROFILES=@REQUEST_PROFILES@
+RESPONSE_PROFILES=@RESPONSE_PROFILES@
+TIME_PROFILES=@TIME_PROFILES@
+APPLICATION_SIGANTURES=@APPLICATION_SIGANTURES@
+UPLOAD_CONTENT_SIGNATURES=@UPLOAD_CONTENT_SIGNATURES@
+DOWNLOAD_CONTENT_SIGNATURES=@DOWNLOAD_CONTENT_SIGNATURES@
+CATEGORIES=@CATEGORIES@
+USER_GROUPS=@USER_GROUPS@
+SUGGESTED=@SUGGESTED@
+-->
+
+</html>

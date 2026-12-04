@@ -1,0 +1,129 @@
+.TH vxsure-COOKIES-FILTERING 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-cookies-filtering \- Cookie Filter section
+.SH DESCRIPTION
+.B Cookie filter
+removes \fICookie\fR and \fISet\-Cookie\fR header fields that match your
+policy before they cross vxsure \(em stopping a browser from sending
+its cookies to a site, or stopping a site from setting new ones. It is a
+direct lever against session hijacking, persistent tracking, and
+undesired "stay signed in" behavior on sites users should not remain
+authenticated to.
+.PP
+Two entry lists carry the configuration: Allow list and Deny list. The
+section's Policy setting decides which list is checked first, the same
+relationship used by Header filter. Cookie filter is skipped entirely
+when the section is disabled, or when the matching Access entry's Bypass
+grants Cookie filtering. Whenever any cookie is dropped, vxsure also
+adds \fIClear\-Site\-Data: "*"\fR to that connection, asking the browser
+to clear its stored site data.
+.SH HOW IT WORKS
+.IP "1." 3
+If Policy is Deny, vxsure walks the Allow list first, then the Deny
+list. If Policy is Allow, it walks the Deny list first, then the Allow
+list.
+.IP "2." 3
+Within each list, every enabled entry whose match fields fit the cookie
+is evaluated \(em this is \fBnot\fR first\-match\-wins. The \fBlast\fR
+matching entry in that list pass sets the outcome, so a broad entry near
+the top of a list can still be overridden by a narrower one below it.
+.IP "3." 3
+Each \fICookie\fR header field is evaluated on its own; a field a
+matching Deny entry blocks is erased from the header before the request
+or response continues.
+.IP "4." 3
+Domain, Path, and the expiry\-range fields apply only when Direction is
+IN \(em that is, to \fISet\-Cookie\fR fields from a website to the
+browser, where the cookie's own \fIExpires\fR attribute can be read. For
+OUT direction (the browser's own \fICookie\fR field), only Profiles and
+Direction are tested.
+.PP
+\fBOrder matters, but the winner is different from most sections.\fR
+Because the last matching entry wins, put the broadest catch\-all near
+the \fBtop\fR of the list and specific exceptions \fBbelow\fR it \(em the
+opposite placement from Header filter or Access restrictions, where the
+first match wins.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled (cookie_enable)
+Turns Cookie filter on or off. Off: \fICookie\fR and \fISet\-Cookie\fR
+fields pass through unmodified.
+.TP
+.B Policy (policy)
+Default action when no configured entry matches a cookie: Allow forwards
+it, Deny strips it. Also decides which list is walked first.
+.SS Entry fields (Allow list and Deny list share this template)
+.TP
+.B Enabled
+Disabled entries are skipped and never match.
+.TP
+.B Comment
+Operator note only; does not affect matching.
+.TP
+.B Profiles
+Limits the entry to connections carrying one of the listed Access
+Profiles. Blank matches every connection; a profile prefixed \fI!\fR
+applies the entry when absent. With several profiles listed, the first
+one that resolves decides. The built\-in profile catalog includes one
+named \fBRead Only\fR, meant for Deny entries: applying it blocks
+matching cookies so the user cannot stay signed in to that site.
+.TP
+.B Expiry year/month/day/weekday/hour/minute range
+Inclusive bounds tested against the cookie's own \fIExpires\fR attribute,
+not the appliance clock. Only meaningful for Direction IN. For example: an
+hour range of 1\-10 matches a cookie that expires between 1 AM and 10 AM.
+.TP
+.B Domain (domain)
+Regular expression (pipe\-separated alternatives allowed \(em For
+example: \fIvxsure.com|google.com\fR) matched against the cookie's
+originating host. Only applies to Direction IN.
+.TP
+.B Path (path)
+Regular expression matched against the cookie's Path attribute (For
+example: \fI/\fR). Only applies to Direction IN.
+.TP
+.B Direction (direction)
+IN matches \fISet\-Cookie\fR fields from the website to the browser
+(domain, path, and expiry filters apply); OUT matches \fICookie\fR fields
+from the browser to the website (only Profiles apply); BOTH matches
+either, with IN\-side filters applying only when the field is actually a
+\fISet\-Cookie\fR.
+.TP
+.B Time match mode (matchmode)
+How the expiry\-range fields combine. ABSOLUTE requires the expiry to
+fall within one continuous window from the start fields through the end
+fields. ALL RANGES requires the expiry to satisfy every configured range
+independently.
+.SH EXAMPLES
+.TP
+Deny by default, allow an intranet single\-sign\-on cookie
+Policy Deny; Allow entry with Profiles \fIStaff\fR, Direction OUT, Domain
+\fIcorp\e.example\e.com\fR. Staff connections keep their \fICookie\fR
+field for \fIcorp.example.com\fR; every other outbound cookie on a
+matching request is stripped, and \fIClear\-Site\-Data: "*"\fR is added.
+.TP
+Allow by default, block known ad\-tracking domains
+Policy Allow; Deny entry with Direction OUT, Domain
+\fIdoubleclick\e.net|ads\e.example\e.com\fR. Cookies destined for domains
+matching that pattern are removed; cookies for every other site pass
+through unchanged.
+.TP
+IT staff bypass cookie filtering entirely
+An Access restrictions Allow entry for the IT group grants Bypass \(->
+Cookie filtering. IT connections skip Cookie filter entirely; every other
+user's connections still run against the Allow/Deny entries.
+.TP
+Last\-match\-wins in practice
+Policy Deny; Allow list, top to bottom: entry 1, Domain \fI.*\fR (permits
+everything); entry 2 below it, Profiles \fIGuest\fR, Direction OUT, no
+Domain restriction. For Guest connections, entry 2 is the last Allow
+match and decides the outcome; for every other connection, entry 1
+decides. A connection matching neither list is blocked by Policy Deny.
+.SH SEE ALSO
+.BR vxsure-header-filtering (5),
+.BR vxsure-access (5),
+.BR vxsure-profiles (5),
+.BR vxsure-debug-headers (7),
+.BR vxsure (7),
+.BR vxsure-logging (7)

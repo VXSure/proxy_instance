@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>SSqore</title>
+	<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+	<nav class="top"><a href="index.html">Documentation</a></nav>
+	<h1>SSqore</h1>
+	<p><strong>SSqore</strong> categorizes websites by the likely nature of their content. It queries vxsure's cloud categorization service and adds Category names to the connection so <a href="profiles.html">Access Profiles</a> and filters can match on them.</p>
+	<div class="note">
+		SSqore has globals only — no policy list. See <a href="feeds.html">Cloud / categorisation feeds</a> for categorization service connectivity and offline behaviour.
+	</div>
+
+	<h2>Global settings</h2>
+	<dl>
+		<dt>Enabled</dt>
+		<dd>When off, vxsure skips SSqore lookups entirely and no Categories are added from this source. When on, host names that haven't already been categorized by Categorize Web-Sites entries or a DNS category feed are looked up against the cloud categorization service, and the returned Categories are merged into the connection for policy matching.</dd>
+		<dt>Heuristic</dt>
+		<dd>Stored in the configuration but has <strong>no effect</strong> on how URLs are actually categorized in the current release. Toggling Heuristic does not change lookup behaviour today; only Enabled controls whether SSqore categorizes anything.</dd>
+	</dl>
+
+	<h2>How categorization works</h2>
+	<ol>
+		<li>SSqore only runs once a request's destination has failed to get a Category from your own Categorize Web-Sites entries and any configured DNS category feed — it is the last-resort, cloud-backed tier in that lookup order, not the first place a destination is checked.</li>
+		<li>vxsure first checks a fast in-memory cache of destinations it has categorized recently. If that misses, it checks a larger, longer-lived cache of previously-seen results. If both miss, vxsure performs a live lookup against the cloud categorization service and caches the result for next time.</li>
+		<li>The result is always one or more Category names (For example: "Social Networking," "Gambling," "News") — never a numeric score or confidence rating. Returned Categories are added to the connection alongside any it already carries, for Access Profiles and other sections to match on.</li>
+		<li>A destination that cannot be categorized at all (neither from cache nor from a live lookup) may be queued internally and retried later, rather than being categorized immediately on that first request.</li>
+		<li>When SSqore is disabled, categorization is skipped entirely and no Categories are added from this source. Categorization is also skipped if the appliance's subscription has expired.</li>
+	</ol>
+	<div class="warn">
+		<strong>Heuristic has no current effect.</strong> The Heuristic global is stored in the configuration, but SSqore does not currently take it into account when categorizing a destination. Enable/disable behaviour is controlled only by the Enabled switch.
+	</div>
+
+	<h2>Using categories in policies</h2>
+	<p>Access Profiles Secondary Policies typically match SSqore Categories (For example: block Social Networking). Since SSqore's Category names come from the cloud categorization service rather than from something you define, design Access Profiles entries to reference the exact Category names the service actually returns, rather than a name you'd expect it to use.</p>
+	<p>Custom or local categories may also come from the <a href="category-editor.html">Categorize Web-Sites</a> tool and DNS category zone settings in startup.ini; a local Categorize Web-Sites entry always takes precedence over an SSqore result for the same destination, since SSqore only runs once those earlier tiers have already failed to produce a Category.</p>
+
+	<h2>Examples</h2>
+	<div class="example">
+		<h3>1 — Enable cloud categorization</h3>
+		<ul>
+			<li>Enabled: on</li>
+			<li>Valid subscription and network path to the categorization service (see feeds documentation)</li>
+		</ul>
+		<p><strong>Result:</strong> browsing adds a Category to each connection once one is found; Access Profiles can ALLOW or DENY by Category.</p>
+	</div>
+	<div class="example">
+		<h3>2 — Offline appliance</h3>
+		<ul>
+			<li>Enabled: on</li>
+			<li>Categorization service unreachable</li>
+		</ul>
+		<p><strong>Result:</strong> lookups fall back to whatever is already cached; hosts with nothing cached and no successful live lookup receive no new Category until connectivity returns.</p>
+	</div>
+
+	<h2>Recommended practice</h2>
+	<ul>
+		<li>Keep SSqore enabled whenever any Access Profiles entry depends on a cloud-sourced Category.</li>
+		<li>Don't rely on Heuristic to change behaviour — treat it as a stored setting with no current effect, not a tuning control.</li>
+		<li>Monitor category-database update status alongside your other live feeds, and confirm the subscription is valid — an expired subscription silently stops SSqore from adding new categories.</li>
+	</ul>
+
+	<h2>How to verify</h2>
+	<ol>
+		<li>Enable the CATEGORY log level; look for SSqore category assignment lines.</li>
+		<li>Open Detailed logs for a browsed URL; confirm a Category appears on the connection.</li>
+		<li>Test an Access Profile that matches a known SSqore Category (allow or deny).</li>
+		<li>If no Category ever appears for destinations you expect SSqore to cover, confirm Enabled is on, the appliance has a working network path to the categorization service, and check the subscription status before assuming SSqore itself is at fault.</li>
+	</ol>
+
+	<h2>See also</h2>
+	<ul>
+		<li><a href="feeds.html">Cloud / categorisation feeds</a></li>
+		<li><a href="profiles.html">Access Profiles</a></li>
+		<li><a href="category-editor.html">Categorize Web-Sites</a></li>
+		<li><a href="subscription.html">Subscription</a></li>
+		<li><a href="logging.html">Logging and troubleshooting</a></li>
+	</ul>
+	<p>CLI: <code>man vxsure-ssqore</code></p>
+</body>
+</html>

@@ -1,0 +1,116 @@
+.TH vxsure-APPLICATIONSIGNATURES 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-applicationSignatures \- Application Signatures configuration
+.SH DESCRIPTION
+.B Application Signatures
+identifies which client application is actually generating a request
+(For example: Skype, BitTorrent, or a specific webmail provider) by
+testing the request against a list of match conditions and attaching
+signature values to the connection when an entry's conditions are met.
+Access Profiles, Request Types, and other filters then match on those
+signature values.
+.SH HOW IT WORKS
+.IP 1. 3
+If the subscription has expired, Application Signatures processing is
+skipped entirely \(em no built\-in signatures are added and the list is
+not evaluated.
+.IP 2. 3
+Otherwise, signatures left over from a prior pass are cleared; a small
+set of built\-in signatures may be added automatically:
+.BR "IPV4 Host" ", " "IPV6 Host" ", " "Cross Site Request" .
+.IP 3. 3
+The Application Signatures List is walked top to bottom. This list is
+cumulative, not first\-match: every enabled entry whose conditions pass
+gets to add or remove signatures.
+.IP 4. 3
+The final, fully assembled set of signatures becomes the connection's
+recognized request types and is what gets logged.
+.SH MATCH CONDITIONS
+Every condition set on an entry must pass. A blank condition is
+skipped. The
+.B "Application signatures"
+field is a prerequisite: named signatures must already be present (or,
+with
+.BR ! ,
+absent) before the entry's other conditions are checked \(em because the
+list is cumulative, a later entry can require a signature only an
+earlier entry added.
+.B Method
+and
+.B Protocol
+match exactly against the request. The
+.B "Minimum Post Data Size"
+and
+.B "Maximum Post Data Size"
+fields gate on Content\-Length when present, but behave opposite to
+what their names suggest: Minimum acts as a ceiling (entry skipped when
+Content\-Length exceeds it) and Maximum acts as a floor (entry skipped
+when Content\-Length is below it).
+.B "URL commands"
+is stored in configuration but never evaluated.
+.SH GLOBAL SETTINGS
+.TP
+.B Enabled
+Stored in configuration, but at request time only each entry's own
+.B Enabled
+field is checked. Toggling this global switch does not by itself turn
+entry evaluation on or off.
+.SH SUBSECTIONS
+.TP
+.B Application Signatures List
+Each entry's match conditions (Method, Protocol, Mime type, Port range
+list, Host Name, Referer, User Agent, and similar), plus
+.BR "Added application signatures" ,
+.BR "Removed application signatures" ,
+and
+.B category
+values applied when every condition passes.
+.TP
+.B Application Categories List
+Defines category names for use in the
+.B category
+field on Application Signatures List entries. Defining a name here has
+no effect on live traffic until a signature entry references it.
+.SH EXAMPLES
+.TP
+Vendor entry marks webmail traffic
+Configuration: an entry matches Host Name and User Agent for a known
+webmail provider, Added application signatures
+.IR Webmail .
+Result: any policy entry elsewhere matching signature
+.I Webmail
+now applies to this traffic.
+.TP
+Custom entry layered on a vendor entry
+Configuration: a custom entry with Application signatures prerequisite
+.IR Webmail ,
+Host Name
+.IR mail\.partner\.com ,
+Added application signatures
+.IR Partner\-Webmail .
+Result: only webmail traffic to the partner's mail host also receives
+the
+.I Partner\-Webmail
+signature; generic webmail traffic elsewhere keeps only
+.IR Webmail .
+.TP
+Subscription expired
+No application signatures are added to new connections; SECURITY logs
+filter on
+.IR subscription .
+.SH LOGGING
+Detailed logs column
+.IR application_signatures .
+Debug header
+.B X\-vxsure\-Application\-Signatures
+when enabled.
+.SH FILES
+.TP
+.I /var/lib/vxsure/application_signatures/
+Signature database and updates.
+.SH SEE ALSO
+.BR vxsure-reqProfiles (5),
+.BR vxsure-profiles (5),
+.BR vxsure-subscription (5),
+.BR vxsure-feeds (7),
+.BR vxsure-logging (7)

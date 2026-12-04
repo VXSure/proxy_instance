@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<!--
+  Shown to proxy users when the subscription refuses them: the licensed number
+  of concurrent or named users is reached, or the instance was deactivated.
+
+  Served by subscription_template(connection, filebuf, <status>) with HTTP 200.
+  The REASON variable is set by Subscription_Accounting::check_and_update_limits (for
+  example "This Service has Been Deactivated") and is empty for user limits.
+
+  variables_parse() inserts values unescaped and drops unknown or empty ones.
+  Use only server-set variables here (never URL or USERNAME), and write a
+  literal at-sign as two at-signs.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web access unavailable</title>
+<style>
+	:root {
+		--canvas: #09090B;
+		--surface: #18181B;
+		--border: #27272A;
+		--text: #FAFAFA;
+		--muted: #A1A1AA;
+		--warn: #F59E0B;
+	}
+	* { box-sizing: border-box; }
+	html, body { margin: 0; height: 100%; }
+	body {
+		background: var(--canvas);
+		color: var(--text);
+		font-family: Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 16px;
+	}
+	.card {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-top: 4px solid var(--warn);
+		border-radius: 8px;
+		max-width: 560px;
+		width: 100%;
+		padding: 32px;
+	}
+	h1 { font-size: 22px; margin: 0 0 12px; }
+	p { color: var(--muted); line-height: 1.6; margin: 0 0 16px; }
+	.reason { color: var(--text); font-weight: 600; }
+	.reason:empty { display: none; }
+	.meta { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+	.meta div { display: flex; gap: 12px; margin-bottom: 4px; }
+	.meta span:first-child { width: 80px; flex: none; }
+	.meta div:has(span:empty) { display: none; }
+</style>
+</head>
+<body>
+	<div class="card">
+		<h1>Web access is temporarily unavailable</h1>
+		<p class="reason">@REASON@</p>
+		<p>This gateway has reached the number of users its subscription allows, or its subscription is not active.</p>
+		<p>Please try again in a few minutes. If this keeps happening, contact your IT administrator.</p>
+		<div class="meta">
+			<div><span>Client IP</span><span>@IP@</span></div>
+			<div><span>Time</span><span>@TIME@</span></div>
+			<div><span>Version</span><span>@VERSION@</span></div>
+		</div>
+	</div>
+</body>
+</html>

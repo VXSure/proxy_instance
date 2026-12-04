@@ -1,0 +1,47 @@
+.TH vxsure-CATEGORY-EDITOR 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-category-editor \- Categorize Web-Sites application
+.SH DESCRIPTION
+.B Categorize Web-Sites
+is a Web UI application for local website category overrides. Assignments
+feed in-memory categorisation used with cloud feeds (SSqore, DNS zone).
+.SH SUBSECTIONS
+.TP
+.B CATEGORY EDITOR
+Search sites, modify category links, bulk upload host lists, refresh category
+metadata from the category manager backend.
+.SH OPERATIONS
+.TP
+.B Search
+Enter hostname; view and edit category list for that site via category
+manager CGI.
+.TP
+.B Modify
+Save added/removed categories for the searched site.
+.TP
+.B Upload websites file
+Assign selected categories to many hosts from a text file.
+.TP
+.B Refresh
+Reload total categories and last-update metadata in the UI.
+.SH POLICY USE
+Resolved categories appear on connections and in logs (\fIcategories\fR
+column). Access Profiles match Categories field. Request Types Domains
+entries may bypass DNS Blacklist and categorisation for specific hosts.
+.SH EXAMPLES
+.TP
+Fix partner site
+Search \fIpartner.example.com\fR, replace wrong category with
+\fIBusiness-Partners\fR, Modify; Access Profiles match new category.
+.TP
+Bulk internal hosts
+Upload file of internal hostnames with category \fIInternal\fR; verify via
+search and Detailed logs.
+.SH SEE ALSO
+.BR vxsure-feeds (7),
+.BR vxsure-ssqore (5),
+.BR vxsure-profiles (5),
+.BR vxsure-reqProfiles (5),
+.BR vxsure-dnsbl (5),
+.BR vxsure (7),
+.BR vxsure-logging (7)

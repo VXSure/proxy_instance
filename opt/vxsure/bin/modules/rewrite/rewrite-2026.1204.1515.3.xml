@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<section>
+	<rewrite>
+		<enabled>true</enabled>
+		<comment>Content modifier</comment>
+		<parentgroup>security</parentgroup>
+		<subgroup>antivirus</subgroup>
+		<logo>fa-pencil-square-o</logo>
+		<wizard>0</wizard>
+		<type>section</type>
+		<flags>1</flags>
+		<desc><![CDATA[
+						<p><b>Content modifier</b> rewrites HTTP headers and bodies with regular-expression search and replace.</p>
+						<p>Every <b>matching</b> enabled row is applied in list order; later rules see content already changed by earlier rules.</p>
+						<dl>
+							<dt>Enabled</dt>
+							<dd>Master switch for all rewrite processing.</dd>
+							<dt>Rewriting policies</dt>
+							<dd>Profile, MIME, pattern, and replacement rules for CLIENT headers, SERVER headers, BODY, or POST data.</dd>
+						</dl>
+						<ol>
+							<li>vxsure walks enabled rows top to bottom.</li>
+							<li>Each row must match profiles, Applies to flags, and (for BODY) MIME type before its pattern runs.</li>
+							<li>Non-empty patterns replace <b>all</b> matches in the selected stream; empty pattern skips the row.</li>
+							<li>Buffering is requested when the first matching BODY row has a non-empty pattern.</li>
+						</ol>
+				]]></desc>
+		<select>
+			<rewrite_enable>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Disable content rewriting.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable content rewriting.
+								]]></desc>
+				</TRUE>
+			</rewrite_enable>
+			<process_chunked>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Disable buffering of Chunked Responses
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable buffering of Chunked Responses
+								]]></desc>
+				</TRUE>
+			</process_chunked>
+			<enabled>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Disable this entry.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable this entry.
+								]]></desc>
+				</TRUE>
+			</enabled>
+			<which>
+				<CLIENT>
+					<comment>CLIENT HEADER</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Rewrite outgoing request headers before vxsure parses them. Do not remove headers required for proxy routing or authentication.
+								]]></desc>
+				</CLIENT>
+				<SERVER>
+					<comment>SERVER HEADER</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Rewrite response headers from the origin server (for example strip or replace Set-Cookie).
+								]]></desc>
+				</SERVER>
+				<BODY>
+					<comment>BODY</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Rewrite the response body. MIME filter applies to response Content-Type. All pattern matches in the body are replaced.
+								]]></desc>
+				</BODY>
+				<POST>
+					<comment>POST DATA</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Rewrite uploaded request body (form posts and file uploads) before it is forwarded.
+								]]></desc>
+				</POST>
+			</which>
+			<profile_map>
+				<PROFILEMAP/>
+			</profile_map>
+		</select>
+		<global>
+			<enabled n="0">
+				<comment>Enabled</comment>
+				<value>rewrite_enable</value>
+				<type>BOOL</type>
+				<desc><![CDATA[
+								<p>When off, rewrite hooks return without modifying headers or bodies. When on, all matching enabled rows apply in list order.</p>
+							]]></desc>
+			</enabled>
+		</global>
+		<template>
+			<entry>
+				<enabled n="0">
+					<comment>Enabled</comment>
+					<value>enabled</value>
+					<type>BOOL</type>
+					<desc><![CDATA[
+									<p>When disabled, this rewrite row is skipped. Matching enabled rows still run in list order.</p>
+								]]></desc>
+				</enabled>
+				<comment n="1">
+					<comment>Comment</comment>
+					<value>This entry ...</value>
+					<type>MULTILINE_STRING</type>
+					<desc><![CDATA[
+									<p>Operator notes only. Does not affect rewrite matching.</p>
+								]]></desc>
+				</comment>
+				<profiles n="2">
+					<comment>Profiles</comment>
+					<value>add_profiles</value>
+					<button>profiles</button>
+					<type>STRING_LIST</type>
+					<neg>1</neg>
+					<desc><![CDATA[
+									<p>Connection must have at least one listed profile (or leave blank for all). All matching rows apply in order.</p>
+								]]></desc>
+				</profiles>
+				<mime n="3">
+					<comment>MIME type</comment>
+					<value/>
+					<type>STRING</type>
+					<desc><![CDATA[
+									<p>Specify regular expression matching the MIME-type's for which this entry is applicable.</p>
+									<p>According to their nature and format, MIME-type is a way of identifying files on the Internet.</p>
+									<p>It is highly advisable that you set this to some mime-type; otherwise, all files will be checked.</p>
+									<p>Example: text/html, ^image/, ^application/, application/x-shockwave-flash.</p>
+								]]></desc>
+				</mime>
+				<pattern n="4">
+					<comment>Pattern</comment>
+					<value/>
+					<type>STRING</type>
+					<desc><![CDATA[
+									<p>A regular expression pattern matching the area of text inside the file, ‘to modify’</p>
+									<p>This may be trailed with a '/' followed by flag characters like in Perl to modify options used to compile the regular expression, and must be if a '/' is used anywhere else in the regular expression.</p>
+								]]></desc>
+					<button>regex_evaluator</button>
+				</pattern>
+				<replace n="5">
+					<comment>Replace</comment>
+					<value/>
+					<type>MULTILINE_STRING</type>
+					<desc><![CDATA[
+								<p>Replacement string passed to regex replace for each Pattern match on the selected Applies-to hook (headers or body).</p>
+								<p>Supports back-references from captured groups in Pattern.</p>
+							]]></desc>
+				</replace>
+				<which n="6">
+					<comment>Applies to</comment>
+					<value>which</value>
+					<type>STRING_SELECT_MANY</type>
+					<desc><![CDATA[
+									This option is to select what the rewrite entry applies to.
+								]]></desc>
+				</which>
+			</entry>
+		</template>
+		<subsection>
+			<rewrite>
+				<enabled>true</enabled>
+				<comment>Rewriting policies</comment>
+				<template>entry</template>
+				<parentgroup>inherit</parentgroup>
+				<logo/>
+				<wizard_action>false</wizard_action>
+				<type>section</type>
+				<desc><![CDATA[
+						<p><b>Content modifier</b> changes web page or file content in real time.</p>
+						<p>Use it to remove or change items such as scripts, ActiveX, or cookies on selected websites.</p>
+						<dl>
+							<dt>Enabled</dt>
+							<dd>Turn Content modifier on or off.</dd>
+							<dt>Rewriting policies</dt>
+							<dd>Entries that match content and apply rewrite rules.</dd>
+						</dl>
+						<ol>
+							<li>vxsure checks matching entries from top to bottom.</li>
+							<li>All matching rewrite rules can apply in order.</li>
+						</ol>
+				]]></desc>
+			</rewrite>
+		</subsection>
+	</rewrite>
+</section>

@@ -1,0 +1,13 @@
+version=2026.1204.1515.3
+release_type=testing
+release_tag=testing-2026.1204.1515.3
+branch=testing
+source_sha=c4435fac3d13eee0897454f459e7302a6f79cafb
+published_utc=2026-12-04T15:20:03Z
+packages:
+  - vxsure-2026.1204.1515.3-swg.testing.deb
+  - vxsure-appliance-2026.1204.1515.3-swg.testing.deb
+  - vxsure-bind9-2026.1204.1515.3-swg.testing.deb
+  - vxsure-monit-2026.1204.1515.3-swg.testing.deb
+  - vxsure-msktutil_1.2.2-1+vxsure.2026.1204.1515.3_amd64.deb
+  - vxsure-rbldnsd-2026.1204.1515.3-swg.testing.deb

@@ -1,0 +1,127 @@
+.TH vxsure-CONTENTSIGNATURES 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-contentSignatures \- Content Signatures configuration
+.SH DESCRIPTION
+.B Content Signatures
+maintains vxsure's MIME\-type detection database and catalogs MIME
+types, file extensions, and category names for reuse elsewhere in the
+product \(em most notably as autocomplete suggestions in DLP and profile
+fields.
+.PP
+.B Important:
+entries added here are stored and offered as autocomplete suggestions
+elsewhere, but in the current build they are
+.B not applied to live traffic.
+Adding an entry does not label, block, or categorize any actual request
+or response. For live, request\-time detection and labeling by MIME
+type, use
+.BR "Response Types"
+instead.
+.SH HOW IT WORKS
+.IP 1. 3
+On configuration load and on the scheduled update cycle, vxsure may
+download the vendor's content\-signature database and reload it,
+merging in any custom entries you have added.
+.IP 2. 3
+Custom entries you add or edit in the Web UI are saved to the underlying
+signature database alongside the vendor entries.
+.IP 3. 3
+The MIME\-detection library this section maintains is used for
+body\-type detection wherever vxsure needs it, including DLP and
+general logging.
+.IP 4. 3
+The signature\-matching step itself \(em checking a live response
+against these entries and applying their values \(em is not implemented
+in the current build. List entries populate the underlying database and
+appear as autocomplete suggestions elsewhere; they do not add anything
+to a connection at request time.
+.PP
+The legacy selectors
+.BR "Transfer Encoding Chunk" ,
+.BR "multi\-part byte\-range" ,
+and
+.B "Trace Entry"
+that appear under Content Signatures are not wired to anything here and
+have no effect. The same\-named options do affect matching on
+.BR "Response Types" \(em
+do not confuse the two.
+.SH GLOBAL SETTINGS
+.TP
+.B Enabled
+Master switch for the signature database download and reload, and for
+MIME\-detection library setup. Off: the database is not downloaded or
+reloaded, and MIME setup does not run. On: download/reload and setup
+proceed; entries you have added are always saved regardless of this
+setting.
+.SH SUBSECTIONS
+.TP
+.B Content Signatures List
+Each entry defines a MIME\-type regular expression (blank matches all
+MIME types) plus one or more signature values and a category. Entries
+populate autocomplete pickers in other sections, notably DLP and
+profile fields, but are not matched against live traffic.
+.TP
+.B Content Categories List
+Each entry defines one or more content category names, which appear in
+autocomplete for Content Signatures List entries. Not enforced against
+any connection at request time.
+.TP
+.B Content File Extensions
+Each entry defines a file\-extension regular expression (comma\-separated
+patterns combine as an OR, the same convention Response Types uses)
+plus extension values and a category, stored for autocomplete. Not
+applied to any response at request time.
+.SH EXAMPLES
+.TP
+Custom MIME entry for DLP autocomplete
+Configuration: Content Signatures List entry, Mime type
+.IR ^application/x\-custom ,
+Added Content Signatures
+.IR CustomApp .
+Result: the value
+.I CustomApp
+becomes available as an autocomplete suggestion when configuring DLP or
+profile fields elsewhere. No connection is automatically labeled
+.IR CustomApp \(em
+this entry is a naming aid only. For live traffic actually labeled for
+policy, add the equivalent entry under
+.B "Response Types"
+instead.
+.TP
+Live policy on detected downloads
+Configuration: on
+.B "Response Types"
+(not Content Signatures) \(em Content type
+.IR ^application/zip ,
+Added Response Types
+.IR archive\-download .
+Result: live traffic is labeled using the response's actual
+Content\-Type header and detected body type; Access Profiles can then
+match
+.I archive\-download
+for policy decisions.
+.SH HOW TO VERIFY
+.IP 1. 3
+Check the Web UI's module status or statistics view for the
+content\-signature database's load or download status.
+.IP 2. 3
+After adding or editing entries, confirm the underlying signature
+database has updated in the Web UI's status view.
+.IP 3. 3
+For anything expected to affect live traffic, verify it under
+.B "Response Types"
+in Reports
+\(-> Detailed logs \(em this section produces no per\-request log
+entries of its own.
+.SH FILES
+.TP
+.I /var/lib/vxsure/content_signatures/content4.xml
+Merged signature database.
+.TP
+.I /var/lib/vxsure/content_signatures/magic
+libmagic database.
+.SH SEE ALSO
+.BR vxsure-respProfiles (5),
+.BR vxsure-dlp (5),
+.BR vxsure-feeds (7),
+.BR vxsure-logging (7)

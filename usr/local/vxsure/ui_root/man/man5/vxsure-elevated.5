@@ -1,0 +1,100 @@
+.TH vxsure-ELEVATED 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-elevated \- Elevated Privacy cross-site tracking protection
+.SH DESCRIPTION
+.B Elevated Privacy
+reduces cross-site tracking of user activity by stripping third-party
+cookies and selected tracking-related headers from web traffic. Without
+it, third-party cookies and related trackers can follow a user from site
+to site across the network.
+.SH HOW IT WORKS
+.TP
+.B Master switch
+When
+.B Enabled
+is off, request and response header processing is left untouched.
+.TP
+.B First match wins
+On each request and response header pass, enabled Policy entries are
+walked top to bottom. The first entry whose Profiles field matches the
+connection sets the privacy level; entries below it are not evaluated.
+.TP
+.B Logging
+Every change is recorded to the privacy log and to Detailed logs under
+the filter name Elevated Privacy. When Send Debugging Headers includes
+the client, a debug header on the response reports which privacy level
+was applied.
+.SH PRIVACY LEVELS
+.TP
+.B NOT-REQUIRED
+No stripping at all; the connection is exempt from Elevated Privacy.
+.TP
+.B LOW
+Drops third-party \fICookie\fR and \fISet-Cookie\fR headers.
+.TP
+.B STANDARD
+Everything LOW does, plus removes \fIReferer\fR and \fIOrigin\fR from
+outgoing requests.
+.TP
+.B PARANOID
+Everything STANDARD does, plus removes \fIUser-Agent\fR from outgoing
+requests. This is the strictest level and can break sites that vary
+their content by browser.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Master switch. When off, header processors exit without making any
+changes.
+.SS Policy entry fields
+.TP
+.B Profiles
+Limits this entry to connections that carry the listed Access Profiles.
+Blank matches every connection.
+.TP
+.B Privacy Levels
+NOT-REQUIRED, LOW, STANDARD, or PARANOID, applied when this entry is the
+first match.
+.TP
+.B Comment
+Operator note only; does not affect matching.
+.SH RECOMMENDED PRACTICE
+Start with LOW or STANDARD before moving to PARANOID \- removing
+User-Agent can break sites and applications that adapt content by
+browser type. Place NOT-REQUIRED exemption entries above broader
+PARANOID or STANDARD entries, since the first match wins.
+.SH EXAMPLES
+.TP
+Standard privacy for everyone
+One entry, Profiles blank, Privacy Levels STANDARD. Every connection has
+third-party cookies dropped and Referer/Origin removed from outgoing
+requests.
+.TP
+Strict privacy for guests, an exemption for staff
+Entry A (top): Profiles \fISTAFF\fR, Privacy Levels NOT-REQUIRED. Entry
+B (below): Profiles blank, Privacy Levels PARANOID. Staff connections
+keep every header intact; everyone else falls through to entry B and
+gets the strictest stripping.
+.TP
+Cookie stripping only, for a specific group
+Profiles \fIMARKETING USERS\fR, Privacy Levels LOW. Only third-party
+cookies are stripped; Referer, Origin, and User-Agent all remain intact.
+.SH VERIFICATION
+.IP \(bu 2
+Browse across multiple sites and inspect outgoing request headers
+upstream of the proxy to confirm which headers were stripped.
+.IP \(bu 2
+Check the privacy log under Reports.
+.IP \(bu 2
+Enable the Elevated Privacy log level to see native privacy-related log
+lines.
+.IP \(bu 2
+Where Send Debugging Headers includes the client, check the debug
+header on the response for the applied privacy level.
+.SH SEE ALSO
+.BR vxsure-header-filtering (5),
+.BR vxsure-cookies-filtering (5),
+.BR vxsure-profiles (5),
+.BR vxsure-debug-headers (7),
+.BR vxsure-logging (7),
+.BR vxsure (7)

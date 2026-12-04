@@ -1,0 +1,169 @@
+.TH vxsure-TIMEPROFILES 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-timeProfiles \- Time Profiler section
+.SH DESCRIPTION
+.B Time Profiler
+labels each connection with Time Profile labels based on the appliance's
+own local clock \(em For example: \fIbusiness-hours\fR, \fIafter-hours\fR,
+or \fIweekend\fR. It does not block or allow anything by itself; it only
+attaches labels. Other sections, most notably Access Profiles' Time
+Schedule matching, then read those labels to make time-gated decisions
+\(em For example: denying social-media categories only outside
+\fIbusiness-hours\fR, or granting an exception profile only during a
+scheduled maintenance window. Time Profiler runs early in request
+processing, before Request Types and Access Profiles, so its labels are
+already available by the time those sections evaluate the connection.
+.SH HOW IT WORKS
+.TP
+.B Fresh pass each request
+At the start of processing each request, vxsure clears any Time
+Profile labels left over from a previous request on the same connection
+and reads the appliance's local time once for this pass.
+.TP
+.B Every match applies
+Enabled entries are walked top to bottom. Each one is tested
+independently, and every entry that matches can add or remove labels \(em
+this is not first-match-wins; a later entry's condition can even depend
+on a label an earlier entry just added (see LAYERING below).
+.TP
+.B Time Profiles prerequisite
+The connection must already carry one of the listed Time Profile labels
+(from an earlier entry in this same pass) for the entry to be eligible.
+Blank ignores this check.
+.TP
+.B Weekday range always evaluated
+Always checked, regardless of whether its on/off switch in the Web UI is
+turned on. The current weekday (Sunday = 0 through Saturday = 6) must
+fall within the configured range. Because this check always runs, an
+entry whose weekday range you intended to leave unrestricted must still
+be set explicitly to cover every day (0\(en6, or whatever span you
+actually mean) \(em leaving it at a narrow default can silently exclude
+days you meant to include.
+.TP
+.B Time match mode
+ABSOLUTE requires the current moment to fall within one continuous
+window built from the configured start month/day/hour/minute through the
+end month/day/hour/minute. ALL RANGES instead requires the current
+month, day-of-month, and time-of-day (hour and minute combined into
+minutes-since-midnight) to each independently fall within their own
+configured range.
+.TP
+.B Adding and removing
+On a match, the entry's Added Time profiles are attached to the
+connection, and its Removed Time profiles are taken off (if present) \(em
+added labels apply before removed ones on the same entry.
+.PP
+.B Warning:
+A backwards hour range matches nothing. If the configured start hour is
+later than the end hour (For example: 17 to 9, intending "evening through
+morning"), the resulting time-of-day window can end up empty rather than
+wrapping past midnight \(em the entry silently never matches. Split an
+overnight window into two entries instead: one from the start hour to
+23:59, and one from 00:00 to the end hour.
+.SH LAYERING TIME PROFILES
+Because every matching entry applies (not just the first), a specific
+label can be built up from a more general one across several entries: an
+early entry adds a broad label like \fIweekend\fR, and a later entry
+restricts itself to connections already carrying \fIweekend\fR in its own
+Time Profiles field, adding a more specific label like
+\fIweekend-evening\fR on top. This lets Access Profiles gate policy on
+the more specific label without repeating the weekday and hour logic in
+every downstream entry.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Master switch for the section. Off: no Time Profile labels are added or
+removed for any connection, and downstream Time Schedule matching never
+has anything to see.
+.SS Entry fields
+.TP
+.B Enabled
+Disabled entries are skipped entirely and never add or remove labels.
+.TP
+.B Comment
+An operator note describing why this entry exists; this section only
+ever labels connections by time, so the comment is the record of intent.
+.TP
+.B Trace Entry
+When on, vxsure writes a native log line for each Time Profile label
+this entry adds or removes. Turn off again after testing.
+.TP
+.B Time Profiles
+A prerequisite: this entry only applies to connections that already
+carry one of the listed labels from an earlier entry in the pass. Blank
+means the entry ignores existing labels. Prefix a label with \fI!\fR to
+require its absence instead.
+.TP
+.B Month range, Day range, Weekday range, Hour range, Minute range
+Inclusive bounds. Hour and minute combine into one
+minutes-since-midnight window in ALL RANGES mode; in ABSOLUTE mode, all
+five fields together build the single start and end timestamps.
+.TP
+.B Time match mode
+ABSOLUTE: the current local time must fall between one start timestamp
+and one end timestamp built from the configured fields. ALL RANGES:
+month, day-of-month, and time-of-day must each independently fall in
+their own configured range.
+.TP
+.B Added Time profiles
+Labels attached to the connection when this entry matches; a label
+already present is left as-is.
+.TP
+.B Removed Time profiles
+Labels taken off the connection when this entry matches, if present.
+Applied after Added Time profiles on the same entry.
+.SH EXAMPLES
+.TP
+Business hours, Monday through Friday
+Weekday range Monday\(enFriday, Hour range 9\(en17, Minute range
+0\(en59, Time match mode ALL RANGES, Added Time profiles
+\fIbusiness-hours\fR. Every connection between 09:00 and 17:59 local
+time on a weekday carries \fIbusiness-hours\fR; an Access Profiles entry
+can then deny non-essential categories whenever it is absent, or the
+reverse, by negating the same label.
+.TP
+Lunch window
+Weekday range Monday\(enFriday, Hour range 12\(en13, Time match mode ALL
+RANGES, Added Time profiles \fIlunch-time\fR. The label is present only
+during the configured lunch-hour window on weekdays local time \(em
+useful for briefly relaxing a restriction (For example: allowing streaming media)
+during a defined break.
+.TP
+Absolute maintenance window
+Time match mode ABSOLUTE, month/day/hour/minute fields set to a specific
+maintenance weekend's start and end, Added Time profiles
+\fImaintenance\fR. The label is present only inside that one absolute
+window \(em suited to a one-time exception (For example: opening a
+vendor's update servers) rather than a recurring weekly pattern.
+.TP
+Layering a narrower label on a broader one
+Entry A: weekend days, Added Time profiles \fIweekend\fR. Entry B, below
+it: Time Profiles \fIweekend\fR (prerequisite), evening hours, Added Time
+profiles \fIweekend-evening\fR. Saturday-night traffic ends up carrying
+both \fIweekend\fR and \fIweekend-evening\fR, and a downstream Access
+Profiles entry can target the more specific label without repeating
+entry B's own weekday and hour configuration.
+.SH HOW TO VERIFY
+.IP \(bu 2
+Turn on Trace Entry on the entry you expect to match, then generate a
+request from within and outside its intended window, and check the
+native logs for the label it added or removed.
+.IP \(bu 2
+Open Reports \(-> Detailed logs and check the Time Profiles recorded
+against the request.
+.IP \(bu 2
+Confirm the appliance's system clock and configured timezone \(em Time
+Profiler always uses the appliance's own local time, never the client's.
+.IP \(bu 2
+If an entry that should always apply seems to exclude certain days,
+double-check its Weekday range is explicitly set to cover every day you
+intend \(em the on/off switch next to that field does not actually
+disable the check.
+.SH CONFIG COMMENT GUIDANCE
+State the window and label added. Do not prefix with DISABLED/ENABLED.
+.SH SEE ALSO
+.BR vxsure-profiles (5),
+.BR vxsure-access (5),
+.BR vxsure (7),
+.BR vxsure-logging (7)

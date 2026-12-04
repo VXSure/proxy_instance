@@ -1,0 +1,12 @@
+
+check file named-init with path /etc/init.d/named
+group named
+	if not exist then unmonitor 
+mode active
+
+check process named with pidfile /run/named/named.pid
+group named
+	start program = "/usr/bin/systemctl start named.service"
+	stop program = "/usr/bin/systemctl stop named.service"
+	if failed host 127.0.0.1 port 53 type udp protocol dns then alert
+mode active

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Categorize Web-Sites</title>
+	<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+	<nav class="top"><a href="index.html">Documentation</a></nav>
+	<h1>Categorize Web-Sites</h1>
+	<p><strong>Categorize Web-Sites</strong> is a Web UI application for local website category overrides. Categories assigned here feed the in-memory categorisation used on the request path together with cloud feeds (SSqore / DNS zone). Use it when vendor categories are wrong or when you need internal-only category names in <a href="profiles.html">Access Profiles</a>.</p>
+
+	<h2>Subsections</h2>
+	<dl>
+		<dt>CATEGORY EDITOR</dt>
+		<dd>Search, edit, bulk upload, and refresh local category assignments.</dd>
+	</dl>
+
+	<h2>What you can do</h2>
+	<ul>
+		<li><strong>Search for category</strong> — enter a hostname or domain; view categories currently assigned to that site.</li>
+		<li><strong>Modify</strong> — add, remove, or change category links for the searched site (saved through the category manager CGI).</li>
+		<li><strong>Upload websites file</strong> — bulk-assign categories to many hosts from a text file plus selected category names.</li>
+		<li><strong>Update from database</strong> (refresh control) — reload category metadata counts and timestamps from the backend store.</li>
+	</ul>
+	<div class="note">
+		Cloud categorisation also comes from <a href="ssqore.html">SSqore</a> and DNS zone feeds (see <a href="feeds.html">Cloud / categorisation feeds</a> and <a href="startup.html">startup.ini</a> <code>DNS_CAT_ZONE</code>). Local overrides in this editor take precedence for matching needles on the hot path.
+	</div>
+
+	<h2>How categories are used in policy</h2>
+	<ol>
+		<li>During categorisation, vxsure resolves categories for the request host (and related lookup paths).</li>
+		<li>Category names appear on the connection and in logs (<code>categories</code> column).</li>
+		<li><a href="profiles.html">Access Profiles</a> can match <strong>Categories</strong> to ALLOW or DENY.</li>
+		<li><a href="reqProfiles.html">Request Types</a> Domains and Urls can set <strong>Bypass DNSBL and Categorization</strong> to skip DNS Blacklist and categorisation for specific hosts.</li>
+	</ol>
+
+	<h2>Examples</h2>
+	<div class="example">
+		<h3>1 — Fix miscategorised partner site</h3>
+		<ol>
+			<li>Search <code>partner.example.com</code>.</li>
+			<li>Remove incorrect category; add <code>Business-Partners</code>.</li>
+			<li>Click Modify; confirm success message.</li>
+		</ol>
+		<p><strong>Result:</strong> subsequent requests classify the host with your local categories; Access Profiles matching <code>Business-Partners</code> apply.</p>
+	</div>
+	<div class="example">
+		<h3>2 — Bulk onboard internal domains</h3>
+		<ol>
+			<li>Prepare a text file listing internal hostnames.</li>
+			<li>Upload file; select category <code>Internal</code>.</li>
+			<li>Search one listed host to verify categories.</li>
+		</ol>
+		<p><strong>Result:</strong> all listed hosts share the assigned local category without editing each site individually.</p>
+	</div>
+
+	<h2>How to verify</h2>
+	<ol>
+		<li>Search the site again after modify; categories shown should match your edit.</li>
+		<li>Reproduce a browser request; check Detailed logs <code>categories</code> column.</li>
+		<li>Confirm Access Profiles DENY/ALLOW on category names behaves as expected.</li>
+	</ol>
+
+	<h2>See also</h2>
+	<ul>
+		<li><a href="feeds.html">Cloud / categorisation feeds</a></li>
+		<li><a href="ssqore.html">SSqore</a></li>
+		<li><a href="profiles.html">Access Profiles</a></li>
+		<li><a href="dnsbl.html">DNS Blacklist</a></li>
+		<li><a href="architecture.html">Architecture</a></li>
+		<li><a href="logging.html">Logging</a></li>
+	</ul>
+	<p>CLI: <code>man vxsure-category-editor</code></p>
+</body>
+</html>

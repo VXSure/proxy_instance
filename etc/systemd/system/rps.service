@@ -1,0 +1,13 @@
+[Unit]
+Description=Configure TCP/NUMA tuning and NIC IRQ affinity, RPS, XPS, and RXQS
+After=network-online.target systemd-networkd.service networking.service route-balance.service irqbalance.service
+Wants=network-online.target route-balance.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/local/bin/tcp_tune.sh
+ExecStart=/usr/local/bin/rps.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

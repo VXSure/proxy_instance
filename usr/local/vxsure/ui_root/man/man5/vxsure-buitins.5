@@ -1,0 +1,369 @@
+.TH vxsure-BUITINS 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-buitins \- Suggested Profiles catalog
+.SH DESCRIPTION
+.B Suggested Profiles
+is a curated catalog of ready-made names and short descriptions that the
+Web UI offers as autocomplete suggestions whenever an administrator fills
+in a Profiles-style field elsewhere in the product \(em an Access
+Profiles entry's Profiles field, an Access restrictions entry's Add to
+User-Groups field, a Domains and Urls entry's Request Types field, and
+similar fields across HTTPS Inspection, ClamAV, Text analyzer, Redirect,
+Image analyzer, DLP, Time Profiler, Cookie Filtering, Header Filtering,
+Elevated Privacy, and Speed Limits.
+.PP
+.B Suggested Profiles is not itself policy.
+Picking (or typing) a suggested name does nothing on its own \(em it
+only becomes real behaviour once the matching section's entries are
+configured to actually key off that name. The catalog exists purely to
+standardize naming across a configuration, so that a value one entry
+produces lines up exactly with what another entry requires, without
+typos or inconsistent capitalization creeping in between sections.
+.PP
+The catalog is organized into fourteen separate suggestion lists, each
+aimed at a different part of the product. Thirteen are simple flat
+lists; the fourteenth \(em user/group suggestions \(em is itself split
+into three distinct sub-lists that appear together in the Web UI but
+serve different purposes.
+.SH HOW IT WORKS
+.TP
+.B Field-scoped suggestions
+Each suggestion list is tied to one Web UI field elsewhere in the
+product. Opening that field's picker shows the matching list's names and
+descriptions as autocomplete choices.
+.TP
+.B Selecting fills text only
+Choosing a suggested name fills in the field with that exact text \(em
+nothing else happens at that moment. No connection is tagged, no policy
+changes, and no traffic is affected by browsing or selecting from this
+catalog.
+.TP
+.B Meaningful only when used on both sides
+The name only becomes meaningful once it is used consistently: one entry
+is configured to \fIadd\fR that name to a connection or Add to
+User-Groups, and one or more other entries are configured to
+\fIrequire\fR that same name in one of their own matching fields.
+.TP
+.B Free text is always allowed
+The names are plain text, so an administrator is never limited to only
+what is suggested \(em any name may be typed into these fields. The
+catalog exists to give a sensible, pre-thought-out starting vocabulary so
+different administrators land on the same naming rather than inventing
+slightly different variants each time.
+.SH THE FOURTEEN CATALOGS
+.TP
+.B Network Settings
+Feeds the Access Profiles field on Network \(-> Interface entries.
+.RS
+.IP \(bu 2
+\fBALTERNATE OUTBOUND IP\fR \(em pair with a Network Interface entry to
+bind or rotate matching outbound traffic across a specific source IP
+instead of the default outbound address.
+.RE
+.TP
+.B HTTPS Inspection
+Feeds the Profiles field on HTTPS Inspection scan policy entries.
+.RS
+.IP \(bu 2
+\fBBYPASS SSL INSPECTION\fR \(em pair with a scan policy entry with deep
+scanning off, tunneling matching HTTPS untouched.
+.IP \(bu 2
+\fBBYPASS SELF-SIGNED CERT ERROR\fR \(em pair with a scan policy entry
+that tolerates self-signed certificate errors.
+.IP \(bu 2
+\fBBYPASS NO ISSUER CERT LOCALLY ERROR\fR \(em pair with a scan policy
+entry that tolerates an incomplete or locally-untrusted certificate
+chain.
+.RE
+.TP
+.B ClamAV
+Feeds the Profiles field on Clam antivirus policy entries.
+.RS
+.IP \(bu 2
+\fBBYPASS CLAMAV SCANNING\fR \(em keep off scan entries so matching
+connections are not scanned.
+.IP \(bu 2
+\fBENFORCE CLAMAV SCANNING\fR \(em pair with a Clam antivirus entry so
+matching buffered uploads/downloads are scanned; a detection blocks with
+that entry's template.
+.RE
+.TP
+.B Text Analyzer
+Feeds the Profiles field on Text analyzer keyword-scoring entries.
+.RS
+.IP \(bu 2
+\fBBYPASS TEXT FILTER\fR \(em keep off keyword-scoring entries so
+matching response bodies are not scored for keyword content.
+.RE
+.TP
+.B Redirect
+Feeds the Profiles field on Redirect entries.
+.RS
+.IP \(bu 2
+\fBENFORCE BING SAFE SEARCH\fR, \fBENFORCE GOOGLE SAFE SEARCH\fR,
+\fBENFORCE YOUTUBE SAFESEARCH\fR, \fBENFORCE YAHOO SAFE SEARCH\fR,
+\fBENFORCE DUCKDUCKGO SAFE SEARCH\fR \(em pair each with a Redirect entry
+matching that engine's search requests, rewriting or redirecting them to
+the safe-search variant.
+.RE
+.TP
+.B Image Analyzer
+Feeds the Profiles field on Image analyzer entries.
+.RS
+.IP \(bu 2
+\fBBYPASS IMAGE FILTER\fR \(em pair with an entry that bypasses image
+scanning, so matching responses skip buffering and content scoring.
+.IP \(bu 2
+\fBENFORCE PARANOID IMAGE SCAN\fR \(em pair with an entry with scanning
+enabled and a strict threshold, blocking (or, in debug mode, blurring)
+images that score at or above it.
+.RE
+.TP
+.B DLP
+Feeds the Profiles field on DLP entries.
+.RS
+.IP \(bu 2
+\fBALLOW ALL UPLOADS\fR \(em pair with a DLP Allow entry for a broad
+upload pattern.
+.IP \(bu 2
+\fBBLOCK UPLOADS\fR \(em pair with a DLP Deny (or DO NOT BYPASS) entry
+for a broad upload pattern, blocking most upload types by default.
+.IP \(bu 2
+\fBALLOW SPREADSHEET DOCUMENT UPLOAD\fR, \fBALLOW WORD DOCUMENT
+UPLOAD\fR, \fBALLOW POWERPOINT DOCUMENT UPLOAD\fR, \fBALLOW PDF FILE
+UPLOAD\fR, \fBALLOW ZIP FILE UPLOAD\fR, \fBALLOW IMAGE FILE UPLOAD\fR,
+\fBALLOW BASIC TEXT POSTS\fR \(em pair each with a DLP Allow entry whose
+upload content-type pattern matches that document/file family
+(plain text, JSON, HTML, or XML form submissions for Basic Text Posts).
+.RE
+.TP
+.B Time Profiler
+Feeds Time Profiler entries, and in turn any Time Schedule matching in
+Access Profiles or Speed Limits.
+.RS
+.IP \(bu 2
+\fBLUNCH\fR, \fBOFFICE WORKING HOURS\fR \(em a Time Profiler entry with
+the matching clock window adds the profile during that window; other
+sections' Time Schedule fields can then match on it like any other
+Profiles field.
+.RE
+.TP
+.B Cookie Filtering
+Feeds Cookie filter deny entries, and the corresponding matching field
+elsewhere.
+.RS
+.IP \(bu 2
+\fBREAD ONLY\fR \(em pair with a Cookie filter deny entry so that, when
+present on the connection and the entry's domain/path/expiry conditions
+match, outbound cookies are blocked and the user retains no login state
+for that site.
+.RE
+.TP
+.B Header Filtering
+Feeds Header Filtering \(-> Insert entries, and (for RBI) the block
+outcome on Access Profiles entries.
+.RS
+.IP \(bu 2
+\fBENFORCE CORPORATE GOOGLE ACCOUNTS\fR \(em adds the header Google
+Workspace uses to prefer the organization's accounts.
+.IP \(bu 2
+\fBENFORCE YOUTUBE RESTRICTED MODE\fR \(em adds YouTube's restricted-mode
+header to requests toward YouTube.
+.IP \(bu 2
+\fBMINIMAL CONTENT ACCESS\fR \(em adds a strict Content-Security-Policy
+response header, tightly limiting what a page may load or execute.
+.IP \(bu 2
+\fBSTANDARD CONTENT ACCESS\fR \(em a less restrictive
+Content-Security-Policy than Minimal, permitting connections back to the
+organization's own domain while still restricting most other sources.
+.IP \(bu 2
+\fBFULL CONTENT ACCESS\fR \(em removes the Minimal Content Access
+restriction once a connection is confirmed trusted, so no added
+Content-Security-Policy restricts the page beyond what the destination
+site sends on its own.
+.IP \(bu 2
+\fBDROP ORIGINAL CSP\fR \(em strips a response's own
+Content-Security-Policy header before any of the above are applied;
+without this, the browser merges the site's own policy with the added
+one, usually producing a more restrictive result than intended.
+.IP \(bu 2
+\fBRBI\fR \(em routes a connection into Remote Browser Isolation: an
+Access Profiles entry that denies the connection while adding this
+profile (typically paired with DROP ORIGINAL CSP) causes the
+isolated-browsing page to be served instead of the standard block page.
+Listed here as the closest fit among the fourteen catalogs, since it is
+really a routing profile rather than a header or content-policy
+transform.
+.RE
+.TP
+.B Elevated Privacy
+Feeds the Profiles field on Elevated Privacy entries.
+.RS
+.IP \(bu 2
+\fBBYPASS ELEVATED PRIVACY\fR \(em pair with an entry set to a
+not-required privacy level, so matching connections get no cookie,
+referrer, or user-agent stripping on cross-site traffic.
+.IP \(bu 2
+\fBENFORCE LOW PRIVACY LEVEL\fR \(em pair with an entry set to its low
+level, removing third-party cookie headers on cross-site requests and
+responses.
+.IP \(bu 2
+\fBENFORCE PARANOID PRIVACY LEVEL\fR \(em pair with an entry set to its
+strictest level: low-level behaviour plus stripping Referer, Origin, and
+User-Agent on client requests; can break content that depends on browser
+identification.
+.RE
+.TP
+.B Speed Limits
+Feeds the Profiles field on Speed Limits entries.
+.RS
+.IP \(bu 2
+\fBRESTRICTED DOWNLOAD TRANSFER RATES\fR \(em pair with an entry that
+sets a non-zero Download rate; the lowest matching rate across all
+matching entries applies.
+.IP \(bu 2
+\fBRESTRICTED UPLOAD TRANSFER RATES\fR \(em pair with an entry that caps
+upload bytes or other upload-side limits; multiple matching entries can
+all contribute stricter caps together.
+.RE
+.TP
+.B User/Group suggestions
+This one list splits into three distinct groupings in the Web UI, each
+with its own label, though all three feed the same field: Add to
+User-Groups on Access restrictions entries (and, from there, any
+downstream User-Groups matching in Access Profiles, DLP, and similar).
+.RS
+.PP
+\fBSuggested: User Group\fR \(em organizational roles:
+.IP \(bu 2
+\fBACCOUNTANTS\fR \(em finance/accounts-payable staff; commonly paired
+with DLP Allow-Upload profiles for spreadsheets, documents, and PDFs.
+.IP \(bu 2
+\fBIT SUPPORT TEAM\fR \(em helpdesk/infrastructure staff; commonly
+paired with bypass-style profiles (HTTPS Inspection, ClamAV, Elevated
+Privacy) so diagnostic traffic is not altered.
+.IP \(bu 2
+\fBHR TEAM\fR \(em Human Resources staff needing recruitment and
+background-check access, balanced with stricter DLP controls.
+.IP \(bu 2
+\fBC-SUITE\fR \(em top executives; often exempted from generic content
+restrictions but also a high-value phishing target, so frequently paired
+with stricter anti-spoofing or header-filtering profiles rather than a
+blanket bypass.
+.IP \(bu 2
+\fBDEPARTMENT HEADS\fR \(em mid-level managers; broader access than
+individual-contributor staff, without the C-Suite targeted-attack
+profile.
+.IP \(bu 2
+\fBMARKETING TEAM\fR \(em needs access to social media, advertising, and
+analytics tools normally blocked by default.
+.IP \(bu 2
+\fBLEGAL TEAM\fR \(em needs access to litigation research, e-discovery,
+and regulatory sites, frequently paired with elevated audit or
+trace-entry logging rather than a content bypass.
+.IP \(bu 2
+\fBDEVELOPERS\fR \(em needs access to code repositories, package
+registries, and developer documentation sites.
+.IP \(bu 2
+\fBCONTRACTORS\fR \(em temporary or third-party staff, scoped more
+narrowly and monitored more closely, typically paired with stricter DLP
+and Elevated Privacy profiles than employees get.
+.IP \(bu 2
+\fBBYOD USERS\fR \(em authenticated staff on personal devices, often
+paired with stricter DLP and content controls than on a managed device.
+.PP
+\fBSuggested: Permissions Group\fR \(em browsing-activity permissions:
+.IP \(bu 2
+\fBYOUTUBE USERS\fR \(em exempted from the default YouTube
+restricted-mode policy applied to general staff.
+.IP \(bu 2
+\fBPERMITTED PERSONAL GOOGLE ACCOUNT\fR \(em exempted from the default
+corporate-accounts-only policy.
+.IP \(bu 2
+\fBSOCIAL MEDIA PERMITTED\fR \(em access to social media normally
+blocked for general staff.
+.IP \(bu 2
+\fBGENERATIVE AI TOOLS PERMITTED\fR \(em access to generative-AI
+assistants where otherwise restricted; kept as one durable category name
+rather than naming a specific product.
+.IP \(bu 2
+\fBPERSONAL CLOUD STORAGE PERMITTED\fR \(em allowed to upload to
+personal cloud-storage accounts, a common DLP exception weighed against
+exfiltration risk for everyone else.
+.PP
+\fBSuggested: System Access\fR \(em operational exemptions (kept in
+literal underscored form, matching real deployed group names):
+.IP \(bu 2
+\fBUSER_AUTHENTICATION_BYPASSED\fR \(em for applications that cannot
+complete a proxy-authentication challenge. A default configuration
+typically grants this User-Group from an Access restrictions entry
+matching a bypass-authentication Access Profile, with System
+authentication off, so no login prompt is issued.
+.IP \(bu 2
+\fBTUNNELLED_UI_ACCESS\fR \(em for administrators reaching the Web
+interface over a local loopback tunnel (For example: an SSH
+port-forward) rather than directly from a LAN address. A default
+configuration typically grants this to the loopback address entry with
+configuration access.
+.IP \(bu 2
+\fBPROXY_SLAVES\fR \(em for peer vxsure instances in a master/slave
+cluster, permitted configuration-only access to synchronize policy.
+Restrict the corresponding Access restrictions entry's IP Address field
+to the actual slave instances' addresses \(em never leave it open to any
+address.
+.RE
+.TP
+.B Request Type
+Feeds the Request Types field on Request Types Domains and Urls entries,
+and Request Types matching elsewhere.
+.RS
+.IP \(bu 2
+\fBTaxation Regulatory Sites\fR \(em tax regulatory websites.
+.IP \(bu 2
+\fBRBI ONLY\fR \(em hosts routed to Remote Browser Isolation instead of
+direct access; add to a Domains and Urls entry (with its DNS-blacklist
+check off, since the host list already reflects a manual risk judgment)
+to feed an RBI-routing Access Profiles entry.
+.IP \(bu 2
+\fBAuthorized Software Sources\fR \(em IT-approved software vendor or
+update sites, exempted from a Response Types download restriction (for
+example, a blanket block on executable files) that applies to everyone
+else.
+.RE
+.SH EXAMPLES
+.TP
+Naming a custom DLP exception consistently
+A DLP Allow entry for spreadsheet uploads uses the suggested Profiles
+value \fIALLOW SPREADSHEET DOCUMENT UPLOAD\fR instead of an invented
+name. Separately, an Access Profiles entry adds that same profile to
+Accountants' connections. The two entries agree on the exact same name,
+so the DLP exception reliably applies; the suggestion itself did
+nothing \(em the two entries are what make it work.
+.TP
+Using a User Group suggestion for onboarding new staff categories
+An Access restrictions entry's Add to User-Groups field uses the
+suggested value \fICONTRACTORS\fR for connections matching a contractor
+LDAP group. Elsewhere, DLP and Elevated Privacy entries require the
+\fICONTRACTORS\fR User-Group. Any new contractor added to the matching
+LDAP group automatically picks up the stricter handling, because every
+entry involved agreed on the same name from the start.
+.SH HOW TO VERIFY
+.IP \(bu 2
+Open the Profiles-style field on the section being configured (for
+example, DLP's Profiles field, or Access restrictions' Add to
+User-Groups field) and confirm the expected suggested name appears in
+its autocomplete list.
+.IP \(bu 2
+Remember that picking a suggestion changes nothing by itself \(em after
+selecting it, configure (or confirm) the entries on both the producing
+side (adds the profile or User-Group) and the consuming side (requires
+it).
+.IP \(bu 2
+Reproduce a request from a client that should pick up the suggested
+name, and check Reports \(-> Detailed logs to confirm the profile or
+User-Group is actually present on that connection.
+.SH SEE ALSO
+.BR vxsure-access (5),
+.BR vxsure-profiles (5),
+.BR vxsure-cookies-filtering (5),
+.BR vxsure (7)

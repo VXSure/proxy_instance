@@ -1,0 +1,515 @@
+<!--
+  @brief Block page template shown to users when a request violates policies (e.g. bandwidth limits, category blocks).
+  
+  **Backend-Correlation**: Served via `subscription_template` or similar blocking functions in `security.cpp` and `limits.cpp`.
+  
+  **Variable Injection**: The backend uses `variables_parse()` to inject values:
+  - `@STATUS_PHRASE@`: The HTTP status or block reason (e.g., 'Bandwidth Limit Exceeded').
+  - `@CATEGORIES@`: The comma-separated list of categories associated with the block.
+  - `@SUGGESTED@`: The JSON array of suggested categories.
+  - `@HOST_DOMAIN@`, `@URL@`, `@USERNAME@`: Request context for the bypass/override forms.
+-->
+<HTML>
+	<head>
+		<title>
+			@STATUS_PHRASE@
+		</title>
+		<script type="text/javascript">
+			
+			var _CC = "@CATEGORIES@";
+			var _categories = _CC.split(",");
+				
+			function catChange() {
+				var c = this.getAttribute("category");
+				var v = parseInt(this.value);
+				var p = (v > 0) ? 1 : 0.5;
+				
+				this.style.setProperty('--SliderColor', `rgba(255, 106, 41, ${p})`);
+				this.style.setProperty('opacity', p);
+											
+				_categories = _categories.filter(function (letter) {
+					return letter !== c;
+				});
+				
+				if (v) {
+					_categories.push(c);
+				}
+			
+			}
+
+			function make_suggestions() {
+				
+				var _SUGGESTED=[@SUGGESTED@];
+				var arrayLength = _SUGGESTED.length;
+
+				var container = document.getElementById("cat_suggest");
+				for (var i = 0; i < arrayLength; i++) {
+					var dt = document.createElement("dt");
+					dt.textContent = _SUGGESTED[i];
+					container.appendChild(dt);
+					
+					var dl = document.createElement("dl");					
+					var input = document.createElement("input");
+					var x = _categories.includes(_SUGGESTED[i]) ? 1 : 0 ;
+					var p = (x > 0) ? 1 : 0.5;
+					
+					input.opacity = p;
+					input.type = "range";
+					input.name = "suggestedCategory"; ;
+					input.min = 0;
+					input.max = 1;
+					input.steps = 1;
+					input.className = "slider";
+					input.setAttribute("category",  _SUGGESTED[i] );
+					input.setAttribute("value",  x);
+					input.style.setProperty('--SliderColor', `rgba(255, 106, 41, ${p})`);
+					input.style.setProperty('opacity', p);
+					input.addEventListener("change", catChange);
+					dl.appendChild(input);
+					container.appendChild(dl);
+				}
+			}
+
+			function builder() {
+				make_suggestions();
+			}
+			
+			function make_url_encoded_form_data() {
+				
+				var formBody = [];			
+				var details = {
+					'handler': 'get_access',
+					'HOST_DOMAIN': '@HOST_DOMAIN@',
+					'TLD_DOMAIN': '@HOST_DOMAIN@',
+					'COOKIE_VALUE': '@COOKIE_VALUE@',
+					'REQUEST_METHOD': '@REQUEST_METHOD@',
+					'USER': '@USERNAME@',
+					'access': '1',
+					'URL': '@URL@',
+					'SUGGESTED': _categories.toString()
+				};
+				for (var property in details) {
+				  var encodedKey = encodeURIComponent(property);
+				  var encodedValue = encodeURIComponent(details[property]);
+				  formBody.push(encodedKey + "=" + encodedValue);
+				}
+				formBody = formBody.join("&");
+				return formBody;
+			}
+			
+			async function getAccess () {
+					
+				const url = "https://vxsure.cfg/?handler=get_access";
+				var data = make_url_encoded_form_data();
+				var response = await fetch(url, {
+					method : "POST",
+					mode: "cors",
+					headers: {
+						"Content-type": "application/x-www-form-urlencoded; charset=UTF-8"
+					},
+					body: data,
+				});
+				document.cookie = '@COOKIE_NAME@=' + response.headers.get("X-BYPASS-COOKIE");
+				window.location.assign('@URL@');
+			}
+			
+		</script>
+		<style>
+			:root {				
+				--darkest: hsla(0, 0%, 5%, 1);
+				--darker: hsla(0, 0%, 15%, 1);
+				--dark: hsla(0, 0%, 25%, 1);
+				--normal: hsla(0, 0%, 35%, 1);
+				--light: hsla(0, 0%, 65%, 1);
+				--lighter: hsla(0, 0%, 80%, 1);
+				--lightest: hsla(0, 0%, 95%, 1);
+				--orange: #FF6A29;
+				--blue: #006699;				
+			}
+			
+			
+			* {
+				box-sizing: border-box;
+				border-collapse: collapse;
+				width: 100%;
+			}
+			
+			.hidden { visibility: hidden; display: none; }
+			.var:empty { visibility: hidden; display: none; }
+						
+			input {
+				visibility: visible !important;
+				display: initial !important;
+				width: max-content;
+			}
+			
+			.var::before { 
+				content: attr(id);
+				padding-right: 1ex;
+				filter: contrast(33%);
+				text-transform: capitalize;
+			}
+			
+			
+			html{
+				max-width: 100%;
+				width: 100%;
+				height: 100%;
+				margin: 0;
+				padding: 0;
+			}
+
+			body{
+				font: 14px/1.5 Arial, Helvetica, sans-serif;
+				margin: 0;
+				width: 100%;
+				height: 100%;
+				max-width: 100vw;
+				padding: 0;
+				color: var(--normal);
+				background-color: var(--lightest);
+			}
+
+			
+			h1,h2,h3,h4 {
+				font-weight: normal;
+			}
+			
+			dl {
+				width: max-content;
+				max-width: 100%;
+			}
+			
+			dd, dt {
+				margin: 0;
+				border-top: 1px solid var(--orange);
+				width: auto;
+			}
+			
+			dl > :first-child {
+				border: 0;			
+			}
+			
+			dt {
+				font-size: 1.1em;
+				font-weight: normal;
+				color: var(--dark);
+			}
+
+			header{
+				display: block;
+				max-width: 100%;
+				width: 100vw;
+				min-height: 33vh;
+				height: 33vh;
+				background-color: var(--darkest);
+				padding: 1.618%;
+				
+				dl {
+					color: var(--lightest);
+					position: relative;
+					top: 100%;
+					left: 100%;
+					transform: translate(-100%, -100%);
+				}
+				
+				dl * {
+					white-space: normal !important;
+					border-color: var(--blue);
+				}				
+			}
+			
+			#logo {
+				background:   url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 100%22%3E%3Crect width=%22400%22 height=%22100%22 rx=%2210%22 fill=%22%23fff%22/%3E%3Cpath d=%22M44 14 74 24v24c0 18-12 30-30 38C26 78 14 66 14 48V24z%22 fill=%22%23016AF3%22/%3E%3Cpath d=%22M30 38l14 24 14-24%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%227%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Ctext x=%2290%22 y=%2256%22 font-family=%22Inter,Arial,Helvetica,sans-serif%22 font-size=%2242%22 font-weight=%22700%22 fill=%22%2309090B%22%3E%3Ctspan fill=%22%23016AF3%22%3EVx%3C/tspan%3ESure%3C/text%3E%3Ctext x=%2292%22 y=%2280%22 font-family=%22Inter,Arial,Helvetica,sans-serif%22 font-size=%2217%22 letter-spacing=%222%22 fill=%22%2352525B%22%3ESecure Web Gateway%3C/text%3E%3C/svg%3E');
+				height: 61.8%;
+				width: 38.19%;
+				background-repeat: no-repeat;
+				background-size: contain;
+				background-position: left top;
+				background-origin: content-box;
+				position: relative;
+				top: 0%;
+				left: 0%;
+				float: left;
+			}
+			
+			.center {
+				max-width: 100%;
+				width: max-content;
+				display: block;
+				text-align: center;
+				height: auto;
+				clear: both;
+				
+				position: relative;
+				left: 50%;
+				transform: translateX(-50%);
+				
+				dt {
+					color: var(--normal);
+				}
+				
+				dd {
+					color: var(--darker);
+				}
+
+			}
+			
+			.left {
+				padding: 0 1.618%;
+				float: left;
+				max-width: 66%;
+				width: max-content;
+			}
+			
+			.right {
+				padding: 0 1.618%;
+				float: right;
+				max-width: 33%;
+				width: max-content;
+			}
+
+						
+			.main {
+				
+				display:  block;
+				float: left;
+				width: 100%;
+				max-width: 100%;
+				padding: 0 1.618%;
+				
+				span { 
+					text-align: center; 
+					font-size: 1.5em;
+					float: left;
+					width: 100%;
+					color: var(--dark);
+				}
+				
+				dt {
+					color: var(--darker);
+				}
+				
+				dt > span, dd > span {
+					border: 0;
+				}
+			}
+			
+			hr.spacer {
+				height: 1.618%;
+				background-color: transparent;
+				width: 100%;
+				display: block;
+				border: 0;
+			}
+			
+			
+			.retry {
+				visibility: visible !important;		
+			}
+			
+			.slidecontainer {
+				width: 100%;
+				display: block;
+				float: left;
+				
+				dl {
+				  display: grid;
+				  grid-template-columns: auto 6em;
+				  width: 100%;
+				  align-items: center;
+				}
+
+				dt {
+				  grid-column-start: 1;
+				  font-size: 1em;
+				  font-style: normal;
+				  border: 0;
+				  border-right: 1em solid transparent;
+				}
+
+				dd {
+				  grid-column-start: 2;
+				  font-size: 1em;
+				  font-style: normal;
+				  border: 0;	
+				}
+			}
+			
+			.slider {
+				--SliderColor: rgba(255, 106, 41, 0.5);
+				-webkit-appearance: none;
+				width: 6em;
+				height: 1.5em;
+				background: var(--light);
+				border: 1px solid var(--normal);
+				border-radius: 0;
+				outline: none;
+				-webkit-transition: .2s;
+				transition: opacity .2s;
+				cursor: pointer;
+			}
+
+			.slider:hover {
+				opacity: 1;
+			}
+
+			.slider::-webkit-slider-thumb {
+				-webkit-appearance: none;
+				appearance: none;
+				width: 2em;
+				height: 66%;
+				background-color: var(--SliderColor);
+				cursor: pointer;
+				border: 0;
+				border-radius: 0;
+			}
+
+			.slider::-moz-range-thumb {
+				width: 2em;
+				height: 66%;
+				background-color: var(--SliderColor);
+				cursor: pointer;
+				border: 0;
+				border-radius: 0;
+			}
+			
+			#getAccess {
+				cursor: pointer;
+				max-width: 100%;
+				width: max-content;
+				padding: 1ex;
+				background-color: var(--normal);
+				color: var(--lightest);
+				letter-spacing: 0.39ex;
+			}
+
+		</style>
+	</head>
+	<body onload="builder();" >		
+		<header>		
+			<div id="logo"></div>		
+			<dl>
+				<dd id="TIME" class="var">@TIME@</dd>
+				<dd id="IP" class="var">@IP@</dd>
+				<dd id="Client ID" class="var">@CLIENTID@</dd>
+				<dd id="Record ID" class="var">@RECORD_ID@</dd>
+				<dd id="Instance ID" class="var">@INSTANCE_ID@</dd>
+				<dd id="Version" class="var">@VERSION@</dd>
+			</dl>
+		</header>
+		<hr class="spacer"/>
+		<div class="main">
+			<div class="center">
+				<dl>
+					<dt class="var">@HTTP_METHOD@ @HTTP_PROTO@://@HTTP_HOST@:@HTTP_PORT@@HTTP_FILE@</dt>
+					<dd class="var">@STATUS_PHRASE@</dd>
+					<dd id="Malware Detected" class="var">@VIRUSNAME@</dd>
+					<dd id="Malware Scanner" class="var">@AVSCANNER@</dd>
+					<dd id="Score" class="var">@SCORE@</dd>
+					<dd id="Threshold" class="var">@THRESHOLD@</dd>
+					<dd id="DNSBL IP" class="var">@DNSBL_IP@</dd>					
+					<dd id="Country" class="var">@COUNTRY@</dd>					
+				</dl>
+			</div>
+			<div class="left">
+				<dl>
+					<dd id="username" class="var">@USERNAME@</dd>
+					<dd id="user_groups" class="var">@USER_GROUPS@</dd>
+					<dd id="method" class="var">@HTTP_METHOD@</dd>
+					<dd id="protocol" class="var">@HTTP_PROTO@</dd>
+					<dd id="host" class="var">@HTTP_HOST@</dd>
+					<dd id="port" class="var">@HTTP_PORT@</dd>
+					<dd id="file" class="var">@HTTP_FILE@</dd>
+					<dd id="domain" class="var">@HOST_DOMAIN@</dd>
+					<dd id="categories" class="var">@CATEGORIES@</dd>
+					<dd id="Request_Profiles" class="var">@REQUEST_PROFILES@</dd>
+					<dd id="Response_Profiles" class="var">@RESPONSE_PROFILES@</dd>
+					<dd id="profiles" class="var">@PROFILES@</dd>					
+				</dl>			
+			</div>
+			<div class="right">
+				<dl> 
+					<dt id="Policy Source" class="var">@FILTER@</dt>
+					<dd>@REASON@</dd>
+					<dd id="explain" class="var">@EXPLAIN@</dd>
+				</dl>
+				<div class="slidecontainer">
+					<dl id="cat_suggest"></dl>
+					<div id="getAccess" onclick="getAccess();">Get Access</div>
+				</div>
+			</div>
+		</div>
+		<div class="hidden">
+			<dl id="leftX">				
+				<dd id="ACCESS_TIME" class="var">@ACCESS_TIME@</dd>
+				<dd id="ROOT_CAUSE" class="var">@ROOT_CAUSE@</dd>
+				<dd id="ACTION" class="var">@ACTION@</dd>
+				<dd id="AD_DOMAIN" class="var">@AD_DOMAIN@</dd>
+				<dd id="AD_FQDN" class="var">@AD_FQDN@</dd>
+				<dd id="APPLICATION_SIGNATURES" class="var">@APPLICATION_SIGNATURES@</dd>
+				<dd id="ARGUMENTS" class="var">@ARGUMENTS@</dd>
+				<dd id="AVSCANNER" class="var">@AVSCANNER@</dd>
+				<dd id="CAPTIVEPORTAL" class="var">@CAPTIVEPORTAL@</dd>
+				<dd id="CATEGORIES" class="var">@CATEGORIES@</dd>
+				<dd id="CLIENTID" class="var">@CLIENTID@</dd>
+				<dd id="COMPUTER_NAME" class="var">@COMPUTER_NAME@</dd>
+				<dd id="CONFIG_FILE" class="var">@CONFIG_FILE@</dd>
+				<dd id="COOKIE_NAME" class="var">@COOKIE_NAME@</dd>
+				<dd id="COOKIE_VALUE" class="var">@COOKIE_VALUE@</dd>
+				<dd id="COUNTRY" class="var">@COUNTRY@</dd>
+				<dd id="DNSBL_IP" class="var">@DNSBL_IP@</dd>
+				<dd id="DOWNLOADLIMIT" class="var">@DOWNLOADLIMIT@</dd>
+				<dd id="DURATION" class="var">@DURATION@</dd>
+				<dd id="ENGINE_SENSITIVITY" class="var">@ENGINE_SENSITIVITY@</dd>
+				<dd id="ICAP_ERROR" class="var">@ICAP_ERROR@</dd>
+				<dd id="FILTER" class="var">@FILTER@</dd>
+				<dd id="HOST_DOMAIN" class="var">@HOST_DOMAIN@</dd>
+				<dd id="HTTP_FILE" class="var">@HTTP_FILE@</dd>
+				<dd id="HTTP_HOST" class="var">@HTTP_HOST@</dd>
+				<dd id="HTTP_METHOD" class="var">@HTTP_METHOD@</dd>
+				<dd id="HTTP_PORT" class="var">@HTTP_PORT@</dd>
+				<dd id="HTTP_PROTO" class="var">@HTTP_PROTO@</dd>
+				<dd id="IMAGESCORE" class="var">@IMAGESCORE@</dd>
+				<dd id="IMAGETHRESHOLD" class="var">@IMAGETHRESHOLD@</dd>
+				<dd id="INTERFACE" class="var">@INTERFACE@</dd>
+				<dd id="IP" class="var">@IP@</dd>
+				<dd id="LDAP_PASSWORD" class="var">@LDAP_PASSWORD@</dd>
+				<dd id="LDAP_USER" class="var">@LDAP_USER@</dd>
+				<dd id="LIMIT_TYPE" class="var">@LIMIT_TYPE@</dd>
+				<dd id="MTIME" class="var">@MTIME@</dd>
+				<dd id="PASSCOUNT" class="var">@PASSCOUNT@</dd>
+				<dd id="PORT" class="var">@PORT@</dd>
+				<dd id="PROFILES" class="var">@PROFILES@</dd>	
+				<dd id="REASON" class="var hidden">@REASON@</dd>
+				<dd id="RECORD_ID" class="var">@RECORD_ID@</dd>
+				<dd id="REFERER" class="var">@REFERER@</dd>
+				<dd id="REF_DOMAIN" class="var">@REF_DOMAIN@</dd>
+				<dd id="REQUEST_METHOD" class="var">@REQUEST_METHOD@</dd>
+				<dd id="REQUEST_PROFILES" class="var">@REQUEST_PROFILES@</dd>
+				<dd id="RESPONSE_PROFILES" class="var">@RESPONSE_PROFILES@</dd>
+				<dd id="vxsure_INTERFACE" class="var">@vxsure_INTERFACE@</dd>
+				<dd id="SCAN_RESULT" class="var">@SCAN_RESULT@</dd>
+				<dd id="SCORE" class="var">@SCORE@</dd>
+				<dd id="SECTION" class="var">@SECTION@</dd>
+				<dd id="SERVICE_PRINCIPAL_NAME" class="var">@SERVICE_PRINCIPAL_NAME@</dd>
+				<dd id="SIZE" class="var">@SIZE@</dd>
+				<dd id="SUGGESTED" class="var">@SUGGESTED@</dd>
+				<dd id="THRESHOLD" class="var">@THRESHOLD@</dd>
+				<dd id="TIMEOUT" class="var">@TIMEOUT@</dd>
+				<dd id="TIME" class="var">@TIME@</dd>
+				<dd id="TIME_PROFILES" class="var">@TIME_PROFILES@</dd>
+				<dd id="TRANSFERRED" class="var">@TRANSFERRED@</dd>
+				<dd id="UPGRADE_PACKAGE" class="var">@UPGRADE_PACKAGE@</dd>
+				<dd id="UPLOADLIMIT" class="var">@UPLOADLIMIT@</dd>
+				<dd id="UPLOAD_CONTENT_SIGNATURES" class="var">@UPLOAD_CONTENT_SIGNATURES@</dd>
+				<dd id="URL" class="var">@URL@</dd>
+				<dd id="USERNAME" class="var">@USERNAME@</dd>
+				<dd id="USER_GROUPS" class="var">@USER_GROUPS@</dd>
+				<dd id="VERSION" class="var">@VERSION@</dd>
+				<dd id="VIRUSNAME" class="var">@VIRUSNAME@</dd>
+				<dd id="script_name" class="var">@script_name@</dd>
+			</dl>
+		</div>
+	</body>
+</HTML>

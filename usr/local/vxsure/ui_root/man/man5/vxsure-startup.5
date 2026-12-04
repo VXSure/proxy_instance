@@ -1,0 +1,225 @@
+.TH vxsure-STARTUP 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-startup \- appliance startup.ini tunables (not in sectionMaster)
+.SH DESCRIPTION
+Many appliance behaviours are set in
+.I /opt/vxsure/startup.ini
+(defaults in
+.IR /opt/vxsure/default/startup.ini ).
+These values are loaded into the process environment before vxsure starts.
+They are
+.B not
+edited in the Web UI
+.B sectionMaster
+sections.
+.PP
+After changing
+.BR startup.ini ,
+restart vxsure (For example:
+.BR /etc/init.d/vxsure " restart)."
+.PP
+Path layout and file names come from
+.I /opt/vxsure/setup.ini
+(see
+.BR vxsure (8)).
+.SH LISTEN AND IDENTITY
+.TP
+.B LISTEN_IP / LISTEN_PORT
+Default listen address and port if no Network settings Listen entry is
+enabled (see
+.BR vxsure-network (5)).
+Defaults
+.B *
+and
+.BR 8080 .
+.TP
+.B HOSTNAME / DOMAIN
+Server hostname and domain used by the appliance.
+.SH THREADS, MEMORY, AND SOCKETS
+.TP
+.B MAXTHREADS
+Maximum concurrent worker threads (default
+.BR 8192 ).
+.TP
+.B MAX_FDS
+File descriptor limit; thumb-rule about 4× MAXTHREADS (default
+.BR 32768 ).
+.TP
+.B STACKSIZE
+Thread stack size setting (default
+.BR 21 ).
+.TP
+.B OVERLOAD_FACTOR
+Expected chance that the thread pool is too small (default
+.BR 10 ).
+.TP
+.B SOCKET_TIMEOUT
+Seconds before an idle connection is returned to the pool (default
+.BR 6 ).
+.TP
+.B THREAD_TIMEOUT
+Seconds before a redundant thread exits (default
+.BR 60 ).
+.TP
+.B MAX_CONCURRENT
+Expected concurrent connections; used for TCP tuning (default
+.BR 1000 ).
+.TP
+.B HEAP_MEM / SOCK_MEM
+Percent of memory reserved for heap and TCP stack (defaults
+.B 66
+and
+.BR 50 ).
+Decrease if the host is memory-starved.
+.TP
+.B SEND_SOCKET_BUFFERS / RECEIVE_SOCKET_BUFFERS
+Default socket buffer sizes for the TCP tuner;
+.B 0
+means no artificial limit.
+.TP
+.B TCP_KEEPIDLE_TIME / TCP_KEEPINTVL_TIME / TCP_KEEPCNT_COUNTS
+TCP keepalive parameters applied by the TCP tuner.
+.TP
+.B CLIENT_DEFER_ACCEPT
+TCP_DEFER_ACCEPT for listening sockets;
+.B 0
+disables it.
+.SH CPU PLACEMENT
+.TP
+.B LISTEN_CPUS
+Comma-separated CPU cores reserved for accepting client connections
+(default
+.BR 0,1 ).
+.TP
+.B CPU_RESERVATION
+CPU reservation strategy (default
+.BR 1 ).
+.SH AUTHENTICATION CACHE
+.TP
+.B PASSWORD_CACHE_SIZE
+Password cache table size (default
+.BR 8111 ).
+.TP
+.B PASSWORD_CACHE_EXPIRE_TIME
+Cache entry age in seconds (default
+.BR 3600 ).
+.SH LOGGING
+.TP
+.B LOG_LEVEL
+Bitmask for native
+.B putlog
+families (see
+.BR vxsure-logging (7)).
+Default
+.B 134217727
+(all except DEBUG).
+.TP
+.B LOG_SIZE_LIMIT
+Rotate when a log reaches this size (default
+.BR 1G ).
+.TP
+.B PROCESS_OLD_LOGS
+.BR 0
+delete,
+.BR 1
+compress,
+.BR 2
+close only.
+.TP
+.B DATE_TIME_FORMAT
+strftime format for Detailed (extended) log timestamps.
+.TP
+.B NATIVE_UDP_* / EXTENDED_UDP_* / CONFIG_UDP_*
+Optional remote UDP collectors for each log family.
+.SH MASTER SYNC
+.TP
+.B MASTER_IP / MASTER_PORT
+Master appliance for configuration sync.
+.TP
+.B NEVER_SYNC / ALWAYS_SYNC
+Comma-separated section names that must never / always sync (default
+.B NEVER_SYNC=cache ).
+.TP
+.B SYNCTIME
+Sync interval setting toward the master.
+.SH UPDATES AND HTTPS
+.TP
+.B UPDATE_INTVL / UPDATE_RETRY_DELAY
+How often to fetch updates, and retry delay after failure.
+.TP
+.B FORCE_SNI
+If
+.BR 1 ,
+use SNI instead of the CONNECT host when building client certificates for HTTPS Inspection.
+.TP
+.B USE_SESSION_TICKETS
+SSL session tickets (default
+.BR 1 ).
+.TP
+.B CLIENT_CIPHERS_LIST / SERVER_CIPHERS_LIST
+TLS 1.2 and below cipher lists for clients and origin servers.
+.TP
+.B CLIENT_CIPHERS_SUITE / SERVER_CIPHERS_SUITE
+TLS 1.3 cipher suites (colon-separated).
+.SH CATEGORISATION AND IDENTITY SIDE CHANNELS
+.TP
+.B DNS_CAT_ZONE
+DNS categorisation zone (default
+.BR .c.vxs.in ).
+Set to
+.B .
+to disable DNS filtering zone use.
+.TP
+.B USER_IP_DB_FILE
+SQLite DB mapping IPs to usernames (For example: VPN clients).
+.TP
+.B OPENVPN_CLIENT_HEAD
+Path to OpenVPN client head file when using that integration.
+.TP
+.B IPV6_DETECT_SITE
+FQDN:PORT used to test IPv6 connectivity (default
+.BR ipv6.google.com:443 ).
+.SH REPORTING DATABASE
+.TP
+.B REAL_TIME_DB_WRITE
+.BR 1
+enable /
+.BR 0
+disable real-time reporting DB writes.
+.TP
+.B STATEMENT_COUNT
+Statements per transaction (raise with concurrency).
+.TP
+.B MAX_MAIL_THRESHOLD / MIN_MAIL_THRESHOLD / KEEP_DATA
+Disk / retention thresholds for reporting data cleanup.
+.SH DEBUGGING
+.TP
+.B MALLOC_CHECKING
+glibc
+.B MALLOC_CHECK_
+mode (see comments in the default file).
+.SH RELATION TO THE WEB UI
+.IP \(bu
+.B sectionMaster
+/ Web UI sections store policy XML (Access restrictions, Access Profiles, scanners, and so on).
+.IP \(bu
+.B startup.ini
+stores process and host tunables that affect listen, threads, logs, TLS, sync, and feeds-related zones.
+.IP \(bu
+Some topics span both layers (For example: password cache size in startup.ini; Access restrictions entries in the UI).
+.SH FILES
+.TP
+.I /opt/vxsure/startup.ini
+Active startup tunables.
+.TP
+.I /opt/vxsure/default/startup.ini
+Factory defaults and inline comments.
+.TP
+.I /opt/vxsure/setup.ini
+Directory and file name layout.
+.SH SEE ALSO
+.BR vxsure (8),
+.BR vxsure-logging (7),
+.BR vxsure-auth (7),
+.BR vxsure-sslcert (5),
+.BR vxsure-feeds (7)

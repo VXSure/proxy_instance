@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Installation and setup</title>
+	<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+	<nav class="top"><a href="index.html">Documentation</a></nav>
+	<h1>Installation and setup</h1>
+	<p>This page covers getting a vxsure appliance running, from nothing to a service you can log into. For configuring policy once it's running, start at <a href="first-configuration.html">First configuration</a> instead.</p>
+
+	<div class="note">
+		<strong>Current distribution:</strong> vxsure is currently distributed as the <strong>vxsure ISO</strong> — a bootable appliance image. A directly installable package repository and a cloud-init provisioning image are both in progress but not yet publicly available; if you were expecting to <code>apt-get install</code> vxsure or launch it from a cloud-init template, that path isn't ready yet — use the ISO for now.
+	</div>
+
+	<h2>1. Get the appliance running</h2>
+	<p>Obtain the current vxsure ISO through your usual vxsure channel and boot it — as a virtual machine (attach the ISO as install media) or on dedicated hardware. Follow the on-screen installer. Once installation completes and the appliance reboots, vxsure's own post-install setup runs automatically, with no further action needed from you.</p>
+
+	<h2>2. What the installer sets up automatically</h2>
+	<p>These steps run unattended as part of installation — you don't do them by hand, but it's worth knowing they happen, since they explain why several things work out of the box:</p>
+	<ul>
+		<li><strong>Service account.</strong> The proxy runs as a dedicated <code>vxs</code> service user, not root.</li>
+		<li><strong>Supporting system packages.</strong> Kerberos/SASL components (so Kerberos / SSO and <a href="ldap.html">Integrate LDAP</a> authentication work without extra setup), OCR components (used by <a href="dlp.html">DLP</a> and <a href="imgfilter.html">Image analyzer</a> for text extraction), and standard utilities the appliance relies on.</li>
+		<li><strong>Bundled DNS resolver.</strong> A local BIND9 resolver is configured, including the zone data <a href="dnsbl.html">DNS Blacklist</a> uses.</li>
+		<li><strong>The vxsure service itself.</strong> Enabled and started, so it comes up automatically on every subsequent boot.</li>
+	</ul>
+
+	<h2>3. Confirm it's running</h2>
+	<p>Log into the appliance and check:</p>
+	<pre>/etc/init.d/vxsure status</pre>
+	<p>If it's not running: <code>/etc/init.d/vxsure start</code>. See <a href="daemon.html">Daemon, service, and files</a> for paths, logs, and service control.</p>
+
+	<h2>4. Open the Web UI</h2>
+	<p>Browse to <code>http://vxsure.cfg/</code> from a machine that can reach the appliance's network interface. This is where all policy configuration happens from this point on.</p>
+
+	<h2>What to do next</h2>
+	<ul>
+		<li><a href="first-configuration.html">First configuration</a> — confirm the listen address, lock down Access restrictions, add your first policy rule</li>
+		<li><a href="browser-configuration.html">Browser configuration</a> — point client browsers at the appliance</li>
+		<li><a href="network.html">Network settings</a> — set the listen address if it isn't already what you expect</li>
+	</ul>
+
+	<h2>Coming soon</h2>
+	<p>A package repository (install/update via your system's package manager) and a cloud-init image (for automated provisioning in cloud environments) are both being finalized. This page will be updated with those paths once they're publicly available — until then, the ISO above is the supported route.</p>
+
+	<h2>See also</h2>
+	<ul>
+		<li><a href="first-configuration.html">First configuration</a></li>
+		<li><a href="daemon.html">Daemon, service, and files</a></li>
+		<li><a href="browser-configuration.html">Browser configuration</a></li>
+		<li><a href="subscription.html">Subscription</a> — license activation</li>
+		<li><a href="index.html">Full documentation index</a></li>
+	</ul>
+</body>
+</html>

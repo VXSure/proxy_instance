@@ -1,0 +1,152 @@
+.TH vxsure-DNSBL 5 "August 2026" "vxsure" "File Formats"
+.SH NAME
+vxsure-dnsbl \- DNS Blacklist section
+.SH DESCRIPTION
+.B DNS Blacklist
+blocks requests to malicious or unauthorized destinations before
+vxsure ever fetches them, by checking the destination at
+DNS\-resolution stage \(em earlier than Access Profiles' own category and
+request checks act, and well before any content is retrieved. It blocks
+by category (Malware, Phishing & Fraud, Botnets, Compromised, Hacking,
+Illegal Software, Anonymizers, Spam Sites, and content/compliance
+categories such as Nudity or Gambling), by country of the resolved
+server, and by classic external blocklist lookups \(em plus heuristics
+that catch a brand\-new malicious domain the category feed has not
+labeled yet.
+.PP
+Category\-based blocking alone always lags a newly\-registered attack
+domain by however long the categorization feed takes to see and label it.
+The uncategorized\-domain heuristics in this section \(em unusually long
+hostnames, an unusual number of distinct hosts under one uncategorized
+domain, and homograph (lookalike\-character) detection \(em close that
+gap by catching suspicious new domains on structural grounds alone.
+.SH HOW IT WORKS
+.IP "1." 3
+When enabled, and the destination has no website categories yet, vxsure
+runs the uncategorized\-domain heuristics first, before any policy entry:
+hostname length, then homograph detection, then unique\-host count under
+that registered domain. Any of these failing blocks the connection
+immediately, with no policy entry involved.
+.IP "2." 3
+Once the destination has categories (or passes the heuristics), vxsure
+walks the policy entries for a category match: top to bottom, the first
+entry whose Threatful Categories list includes a category already on the
+connection blocks immediately. No DNS lookup required.
+.IP "3." 3
+Next, the same walk runs for a request\-type match against Threatful
+Requests. Also no DNS lookup.
+.IP "4." 3
+Next, for entries specifying a DNSBL Domain, vxsure appends that
+suffix to the request hostname and resolves it; the answer (or a direct
+match against the destination's own address, or a reverse\-DNSBL answer)
+is compared to Blocked IP addresses. A failed lookup is itself treated as
+\fI0.0.0.0\fR \(em include that address explicitly to have failures count
+as a block.
+.IP "5." 3
+Finally, vxsure resolves the destination's own address record and
+checks it against Blocked IP addresses directly, and \(em via GeoIP \(em
+against Threatful Countries. The first entry to produce a block in this
+pass wins.
+.IP "6." 3
+Whichever pass blocks, vxsure serves the entry's Template (or a
+default) with an HTTP 451 response and closes the connection.
+.IP "7." 3
+The whole module is skipped for a connection whose Access restrictions
+entry granted it a bypass for this section, and for requests destined at
+vxsure's own management interface.
+.PP
+Within each pass (category, request type, DNSBL, IP/country), the first
+entry that triggers a block wins; entries below it in that pass are not
+reached for that decision.
+.SH SCHEMA FIELDS
+.SS Global fields
+.TP
+.B Enabled
+Master switch. Off: DNSBL, category, country, and IP checks are all
+skipped. On: uncategorized\-domain heuristics run first, then the policy
+entries.
+.TP
+.B Maximum Permissible Unique Hosts In An Uncategorized Domain (limit)
+Before any policy entry runs, blocks hosts under an uncategorized
+registered domain once the number of distinct hosts seen under it exceeds
+this value.
+.TP
+.B Maximum Permissible Host Name Length In An Uncategorized Domain (namelegth)
+Before any policy entry runs, blocks a host under an uncategorized domain
+whose hostname label exceeds this length.
+.TP
+.B Block Homograph based Uncategorized Domain (homograph)
+When on, blocks a host under an uncategorized domain whose registered
+domain contains confusable (lookalike) characters \(em a common phishing
+technique for imitating a trusted brand's domain.
+.SS DNS and IP Black Listing Policies entry
+.TP
+.B Enabled
+Disabled entries are skipped in every pass.
+.TP
+.B Comment
+Notes for the administrator; also used as the block reason for a
+category or request\-type match.
+.TP
+.B Threatful Categories (bl_categories)
+Blocks when the connection's website categories include any listed
+value. No DNS lookup; first matching entry in this pass wins.
+.TP
+.B Threatful Requests (bl_requests)
+Blocks when the connection's Request Types include any listed value. No
+DNS lookup; first matching entry in this pass wins.
+.TP
+.B Threatful Countries (bl_countries)
+After the destination's address resolves, blocks when its GeoIP country
+is in this list. Evaluated in the IP\-check pass, alongside Blocked IP
+addresses.
+.TP
+.B DNSBL Domain (domain)
+Suffix appended to the request hostname for a DNSBL lookup. For example:
+an entry with \fI.in.dnsbl.org\fR set checks
+\fIsomehost.example.com.in.dnsbl.org\fR. Leave blank on an entry using
+only category, request, country, or direct\-IP checks.
+.TP
+.B Blocked IP addresses (badips)
+Addresses (single, comma\-listed, or hyphen\-ranged) that count as a
+match, compared against the destination's own resolved address, a DNSBL
+answer, or a reverse\-DNSBL answer. A failed DNSBL lookup is itself
+treated as \fI0.0.0.0\fR.
+.TP
+.B Template (templ)
+Block page shown when this entry triggers. Blank uses a default; for a
+request\-type match, the matching label may be appended.
+.SH EXAMPLES
+.TP
+Blocking a known\-malware category without any DNS lookup
+Policy entry: Threatful Categories includes \fIMalware\fR. Any connection
+already categorized as Malware is blocked immediately with HTTP 451 and
+this entry's template \(em no DNSBL lookup is performed.
+.TP
+Classic DNSBL lookup against an external blocklist
+Policy entry: DNSBL Domain \fI.in.dnsbl.org\fR, Blocked IP addresses
+\fI0.0.0.0,127.0.0.1\-127.0.0.6\fR. vxsure looks up the destination
+hostname under that suffix; if the answer falls in the blocked range
+(including \fI0.0.0.0\fR, what a failed lookup itself resolves to), the
+request is blocked before it is ever fetched.
+.TP
+Catching a brand\-new, not\-yet\-categorized phishing domain
+Global field: Maximum Permissible Host Name Length In An Uncategorized
+Domain set to a modest value. A destination with no category yet, and a
+hostname label longer than that value, is blocked by the length
+heuristic alone, before any external feed has categorized it.
+.TP
+Letting a trusted diagnostic workflow skip this section
+Access restrictions entry: Access right Allow bypassing granted, with DNS
+Blacklist included in that entry's Bypass modules. A helpdesk workflow
+that deliberately needs to reach an otherwise\-blocked destination can be
+scoped a bypass for this module, while every other user continues to be
+checked normally.
+.SH SEE ALSO
+.BR vxsure-access (5),
+.BR vxsure-reqProfiles (5),
+.BR vxsure-category-editor (5),
+.BR vxsure-templates (5),
+.BR vxsure-debug-headers (7),
+.BR vxsure (7),
+.BR vxsure-logging (7)

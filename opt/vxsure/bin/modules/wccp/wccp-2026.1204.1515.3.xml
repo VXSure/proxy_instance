@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<section>
+	<wccp>
+		<enabled>true</enabled>
+		<comment>WCCP</comment>
+		<parentgroup>network</parentgroup>
+		<subgroup>infrastructure</subgroup>
+		<logo>fa-tasks</logo>
+		<wizard>2</wizard>
+		<type>section</type>
+		<flags>1</flags>
+		<desc><![CDATA[
+						<p><b>WCCP</b> works with WCCP routers to send traffic to vxsure without setting a proxy in each browser.</p>
+						<p>Use it for transparent proxy redirection in real time.</p>
+						<dl>
+							<dt>Enabled</dt>
+							<dd>Turn WCCP on or off.</dd>
+							<dt>WCCP policies</dt>
+							<dd>Router and service entries used for WCCP messaging.</dd>
+						</dl>
+						<ul>
+							<li>All enabled WCCP policies can be used for router communication.</li>
+						</ul>
+				]]></desc>
+		<global>
+			<enabled n="0">
+				<comment>Enabled</comment>
+				<value>wccp_enable</value>
+				<type>BOOL</type>
+				<desc><![CDATA[
+								Enable or Disable this section.
+							]]></desc>
+			</enabled>
+		</global>
+		<template>
+			<entry>
+				<enabled n="0">
+					<comment>Enabled</comment>
+					<value>enabled</value>
+					<type>BOOL</type>
+					<desc><![CDATA[
+									Enable or disable this policy.
+								]]></desc>
+				</enabled>
+				<comment n="1">
+					<comment>Comment</comment>
+					<value>This entry ...</value>
+					<type>MULTILINE_STRING</type>
+					<desc><![CDATA[
+									<p>Operator notes only. Does not affect matching unless this section states otherwise.</p>
+								]]></desc>
+				</comment>
+				<proxyhost n="2">
+					<comment>Proxy host</comment>
+					<value/>
+					<type>STRING</type>
+					<desc><![CDATA[
+									A regular expression pattern matching the proxy hosts this entry applies to, useful if a single configuration file is shared between several proxy servers.
+								]]></desc>
+				</proxyhost>
+				<router_ip n="3">
+					<comment>Router IP Address</comment>
+					<value/>
+					<type>IP_RANGE_LIST</type>
+					<desc><![CDATA[
+									<p>Enter router IP address(es) for WCCP transparent redirection.</p>
+									<p>Use a single address, a comma-separated list, or hyphen ranges (for example <code>192.168.1.1-192.168.1.4</code>). CIDR is not supported.</p>
+									<p>WCCP v1 allows only one router per service group. WCCP v2 allows multiple routers.</p>
+								]]></desc>
+				</router_ip>
+				<service_type n="4">
+					<comment>Service Type</comment>
+					<value>service_type</value>
+					<type>STRING_SELECT_ONE</type>
+					<desc><![CDATA[
+									Select the service type. Well known services are known services. You need not to define them. If you select dynamic services you need to describe service group with service id and other parameters.
+								]]></desc>
+				</service_type>
+				<service_id n="5">
+					<comment>Service Group ID</comment>
+					<value/>
+					<type>INT</type>
+					<desc><![CDATA[
+									Specify the service id of the service group the value should be in between 97 and 255.
+								]]></desc>
+				</service_id>
+				<service_name n="6">
+					<comment>Service Group Name</comment>
+					<value/>
+					<type>STRING</type>
+					<desc><![CDATA[
+									Enter the Service group name
+								]]></desc>
+				</service_name>
+				<security n="7">
+					<comment>Security</comment>
+					<value>security</value>
+					<type>STRING_SELECT_ONE</type>
+					<desc><![CDATA[
+									Select security options for packet authorization. If you select no security you need not to enter password field. If you select md5security then you need to provide encrypted password that will be used for packet authentication with in service group.
+								]]></desc>
+				</security>
+				<enc_pwd n="8">
+					<comment>Encrypted Password</comment>
+					<value/>
+					<button>password</button>
+					<type>STRING</type>
+					<desc><![CDATA[
+									Enter the Encrypted password for simple packet authentication.
+								]]></desc>
+				</enc_pwd>
+				<forward_method n="9">
+					<comment>Acceptable Forward Method</comment>
+					<value>forward_method</value>
+					<type>STRING_SELECT_ONE</type>
+					<desc><![CDATA[
+									Select forward_method. Method by which router transfer packets to the vxsure. Default it is GRE you can select Layer2 also but architectures should support it.
+								]]></desc>
+				</forward_method>
+				<assignment_method n="10">
+					<comment>Acceptable Assignment Method</comment>
+					<value>assignment_method</value>
+					<type>STRING_SELECT_ONE</type>
+					<desc><![CDATA[
+									Select assignment_method. Method that is used by vxsure when it becomes designated proxy. Default it is hash assignment and you can also select mask assignment.
+								]]></desc>
+				</assignment_method>
+				<packet_return_method n="11">
+					<comment>Acceptable Packet Return Method</comment>
+					<value>forward_method</value>
+					<type>STRING_SELECT_ONE</type>
+					<desc><![CDATA[
+									Select packet_return_method. Method that is used by vxsure to return packets to router. Default it is GRE you can also select layer2.but when you select layer2 as assignment you should not select GRE as return method.
+								]]></desc>
+				</packet_return_method>
+				<portrange n="12">
+					<comment>Ports</comment>
+					<value/>
+					<type>PORT_RANGE_LIST</type>
+					<desc><![CDATA[
+									WCCP2 allows to use 8 ports. You can give 8 separate ports or range of ports. A comma separated list of ports or port ranges this entry applies to.
+								]]></desc>
+				</portrange>
+				<network_protocol n="13">
+					<comment>Network Protocol</comment>
+					<value>network_protocol</value>
+					<type>STRING_SELECT_MANY</type>
+					<desc><![CDATA[
+									Select network_protocol. vxsure will inform selection to router.
+								]]></desc>
+				</network_protocol>
+				<webcache_ip n="14">
+					<comment>Webcache IP Address</comment>
+					<value/>
+					<type>IP_RANGE_LIST</type>
+					<desc><![CDATA[
+									<p>Enter vxsure (web cache) IP address(es) that interact with the WCCP router(s).</p>
+									<p>Use a single address, a comma-separated list, or hyphen ranges. CIDR is not supported.</p>
+								]]></desc>
+				</webcache_ip>
+			</entry>
+		</template>
+		<subsection>
+			<WCCP>
+				<enabled>true</enabled>
+				<comment>WCCP policies</comment>
+				<parentgroup>inherit</parentgroup>
+				<logo/>
+				<wizard_action>true</wizard_action>
+				<template>entry</template>
+				<desc><![CDATA[
+						<p><b>WCCP</b> works with WCCP routers to send traffic to vxsure without setting a proxy in each browser.</p>
+						<p>Use it for transparent proxy redirection in real time.</p>
+						<dl>
+							<dt>Enabled</dt>
+							<dd>Turn WCCP on or off.</dd>
+							<dt>WCCP policies</dt>
+							<dd>Router and service entries used for WCCP messaging.</dd>
+						</dl>
+						<ul>
+							<li>All enabled WCCP policies can be used for router communication.</li>
+						</ul>
+				]]></desc>
+			</WCCP>
+		</subsection>
+		<select>
+			<wccp_enable>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Disable transparent redirection.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Enable transparent redirection.
+								]]></desc>
+				</TRUE>
+			</wccp_enable>
+			<enabled>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Disable this entry.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable this entry.
+								]]></desc>
+				</TRUE>
+			</enabled>
+			<service_type>
+				<WELLKNOWN>
+					<comment>WELL KNOWN</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Service is well known service. No need mention service group details.
+								]]></desc>
+				</WELLKNOWN>
+				<DYNAMIC>
+					<comment>DYNAMIC</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Service is Dynamic service. Mention service group details.
+								]]></desc>
+				</DYNAMIC>
+			</service_type>
+			<security>
+				<NOSECURITY>
+					<comment>NO SECURITY</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									No security to the packets travelling with in the Service Group.
+								]]></desc>
+				</NOSECURITY>
+				<MD5SECURITY>
+					<comment>MD5 SECURITY</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Provide MD5 security to the packets travelling with in the Service Group.
+								]]></desc>
+				</MD5SECURITY>
+			</security>
+			<forward_method>
+				<GRE>
+					<comment>GRE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									GRE forward method will be used by vxsure.if GRE forward method not supported by the router then vxsure will negotiate with router.
+								]]></desc>
+				</GRE>
+				<L2>
+					<comment>L2</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									L2 forward method will be used by vxsure.if L2 forward method not supported by the router then vxsure will negotiate with router.
+								]]></desc>
+				</L2>
+			</forward_method>
+			<assignment_method>
+				<HASH>
+					<comment>HASH</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									HASH assignment method will be used by vxsure.if HASH assignment method not supported by the router then vxsure will negotiate with router.
+								]]></desc>
+				</HASH>
+				<MASK>
+					<comment>MASK</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									MASK assignment method will be used by vxsure.if MASK assignment method not supported by the router then vxsure will negotiate with router.
+								]]></desc>
+				</MASK>
+			</assignment_method>
+			<network_protocol>
+				<TCP>
+					<comment>TCP</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									vxsure will inform Router that it should redirect TCP packets.
+								]]></desc>
+				</TCP>
+				<UDP>
+					<comment>UDP</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									vxsure will inform Router that it should redirect UDP packets.
+								]]></desc>
+				</UDP>
+			</network_protocol>
+		</select>
+	</wccp>
+</section>

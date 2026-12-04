@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Access Profiles</title>
+	<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+	<nav class="top"><a href="index.html">Documentation</a> · <a href="access.html">Access restrictions</a> · <a href="reqProfiles.html">Request Types</a> · <a href="respProfiles.html">Response Types</a> · <a href="timeProfiles.html">Time Profiler</a></nav>
+	<h1>Access Profiles</h1>
+	<p>The <strong>Access Profiles</strong> section (<code>vxsure-profiles(5)</code>) is the central content-policy hub. Access restrictions decide <em>who</em> connects; Access Profiles decide <em>what</em> they may fetch. It combines Time Profiler, Request Types, Response Types, categories, and User-Groups, then adds Profile labels and sets an Allow/Deny Action.</p>
+	<div class="note">
+		Unlike Access restrictions (first match), <strong>every</strong> matching entry in Default and Secondary Policies applies. Later entries see Profile labels changed by earlier entries.
+	</div>
+
+	<h2>Profile pipeline</h2>
+	<p>On each request, vxsure builds up the labels Access Profiles reads, in this order, before Access Profiles itself runs:</p>
+	<ol class="steps">
+		<li><a href="timeProfiles.html">Time Profiler</a> labels the connection with any active time windows</li>
+		<li><a href="reqProfiles.html">Request Types</a> labels the connection based on the request</li>
+		<li>Domain categorization labels the connection with the destination's website category</li>
+		<li><strong>Access Profiles</strong> reads all of the above and sets its own Profile labels and Action</li>
+		<li><a href="respProfiles.html">Response Types</a> labels the connection again once response headers/body are available; Access Profiles then runs a second time</li>
+	</ol>
+	<p>Access restrictions' <strong>User-Groups</strong> populate the connection's own User-Groups list, not its Profile labels. Access Profiles' <strong>User Groups</strong> field gates against that list.</p>
+
+	<h2>Evaluation order</h2>
+	<ol>
+		<li>Profile labels are cleared and the running Action is reset to Allow at the start of each pass.</li>
+		<li>Walk <strong>Default Policies</strong> top-down — every match applies.</li>
+		<li>Walk <strong>Secondary Policies</strong> top-down — same cumulative rules.</li>
+		<li>If the final Action is not Allow, the connection is blocked (a bypass cookie may still apply).</li>
+	</ol>
+
+	<figure class="flowchart">
+		<figcaption>Access Profiles — gate order per entry</figcaption>
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" class="flowchart" role="img" aria-label="Access Profiles entry gate flow">
+			<defs>
+				<marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+					<polygon points="0 0, 8 3, 0 6" fill="#444"/>
+				</marker>
+			</defs>
+			<rect class="box" x="120" y="8" width="240" height="36" rx="4"/>
+			<text class="label" x="240" y="30" text-anchor="middle">Reset labels; Action = Allow</text>
+			<line class="arrow" x1="240" y1="44" x2="240" y2="58"/>
+			<rect class="box" x="80" y="58" width="320" height="36" rx="4"/>
+			<text x="240" y="80" text-anchor="middle">Default Policies then Secondary</text>
+			<line class="arrow" x1="240" y1="94" x2="240" y2="108"/>
+			<rect class="box" x="40" y="108" width="400" height="52" rx="4"/>
+			<text x="240" y="126" text-anchor="middle">Gates: instance, profiles, time schedule,</text>
+			<text x="240" y="142" text-anchor="middle">categories, request types, user groups, response types</text>
+			<line class="arrow" x1="240" y1="160" x2="240" y2="174"/>
+			<rect class="boxOk" x="90" y="174" width="300" height="36" rx="4"/>
+			<text x="240" y="196" text-anchor="middle">Add/remove Profile labels; update Action</text>
+			<line class="arrow" x1="240" y1="210" x2="240" y2="224"/>
+			<rect class="box" x="100" y="224" width="280" height="36" rx="4"/>
+			<text x="240" y="246" text-anchor="middle">Next entry (cumulative — no stop)</text>
+			<line class="arrow" x1="240" y1="260" x2="240" y2="274"/>
+			<rect class="boxWarn" x="80" y="274" width="320" height="44" rx="4"/>
+			<text x="240" y="292" text-anchor="middle">Action ≠ Allow → block connection</text>
+			<text x="240" y="308" text-anchor="middle">451 + bypass cookie if Allow bypassing</text>
+		</svg>
+	</figure>
+
+	<h3>Action values</h3>
+	<dl>
+		<dt>Allow</dt>
+		<dd>Default. Downstream sections use applied profile tags.</dd>
+		<dt>Deny</dt>
+		<dd>Block. With Access <strong>Allow bypassing</strong>, temporary bypass cookie may be offered.</dd>
+		<dt>Do not bypass</dt>
+		<dd>Hard block; no bypass cookie.</dd>
+		<dt>Inherit</dt>
+		<dd>Keep the Action from earlier matching entries; use when an entry only adds or removes Profile labels.</dd>
+	</dl>
+
+	<h2>Entry fields</h2>
+	<p>All configured criteria on an entry must match. Blank matches any. Use <code>!</code> to negate a value in list fields.</p>
+	<dl>
+		<dt>Applicable Profiles</dt>
+		<dd>Profile labels already on the connection from earlier entries in this pass (the list is cleared at the start of each pass).</dd>
+		<dt>Time Schedule</dt>
+		<dd>Labels from <a href="timeProfiles.html">Time Profiler</a>.</dd>
+		<dt>Request Types</dt>
+		<dd>Labels from <a href="reqProfiles.html">Request Types</a>.</dd>
+		<dt>Response Types</dt>
+		<dd>Labels from <a href="respProfiles.html">Response Types</a>; this gate only takes effect once response headers exist.</dd>
+		<dt>User Groups</dt>
+		<dd>From Access restrictions. If this field is set but the connection carries no User-Groups at all, the entry is skipped.</dd>
+		<dt>Categories</dt>
+		<dd>Domain categories; a connection with no category yet is treated as uncategorized for this test.</dd>
+	</dl>
+
+	<h2>Examples</h2>
+	<div class="example">
+		<h3>LAN users + category deny</h3>
+		<p><strong>Config:</strong> Default: User Groups <code>LAN_USERS</code>, add <code>users</code>, Inherit. Secondary: Categories <code>Social</code>, profiles <code>users</code>, Deny.</p>
+		<p><strong>Result:</strong> LAN traffic is labeled; the Social category is blocked, with the entry's Comment shown as the reason.</p>
+	</div>
+	<div class="example">
+		<h3>Time-gated exception</h3>
+		<p><strong>Config:</strong> Time Profiler adds <code>LUNCH_TIME</code>; Secondary matches Time Schedule <code>LUNCH_TIME</code>, Allow streaming.</p>
+		<p><strong>Result:</strong> exception only during lunch window local time.</p>
+	</div>
+	<div class="example">
+		<h3>Response-side deny</h3>
+		<p><strong>Config:</strong> Response Types adds <code>executable_download</code>; Secondary matches that label, Deny.</p>
+		<p><strong>Result:</strong> may not match until response headers arrive and Access Profiles evaluates the connection again.</p>
+	</div>
+
+	<h2>How to verify</h2>
+	<ol>
+		<li><strong>Reports → Detailed logs</strong> — profiles, request/response/time profile columns.</li>
+		<li>Enable <strong>Trace Entry</strong> on one entry; check native logs.</li>
+		<li>Debug headers — <code>X-vxsure-Profiles</code>, <code>X-vxsure-Access-Policy</code>.</li>
+	</ol>
+
+</body>
+</html>

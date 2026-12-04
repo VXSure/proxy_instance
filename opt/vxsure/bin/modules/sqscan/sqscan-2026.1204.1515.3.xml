@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<section>
+	<sqscan>
+		<enabled>true</enabled>
+		<comment>SqScan</comment>
+		<parentgroup>security</parentgroup>
+		<subgroup>antivirus</subgroup>
+		<pipeline_order>6</pipeline_order>
+		<pipeline_label>SqScan Malware Defense</pipeline_label>
+		<logo>fa-barcode</logo>
+		<wizard>0</wizard>
+		<type>section</type>
+		<flags>1</flags>
+		<desc><![CDATA[
+						<p><b>SqScan</b> is vxsure's built-in in-memory antivirus scanner for uploaded and downloaded content.</p>
+						<p>When malware is detected, the connection is blocked with DO NOT BYPASS.</p>
+						<dl>
+							<dt>Enabled</dt>
+							<dd>Master switch; requires scanner initialization (see sqscan status).</dd>
+							<dt>Virus scanning policies</dt>
+							<dd>Profile rows; the <b>first</b> matching enabled row applies. BYPASS skips scanning for that match.</dd>
+							<dt>sqscan status</dt>
+							<dd>Runtime scanner readiness, version, and update counters.</dd>
+						</dl>
+						<ol>
+							<li>vxsure walks enabled rows top to bottom; first profile match wins.</li>
+							<li>If Malware Security Level is BYPASS, no scan runs for that connection.</li>
+							<li>Otherwise content is passed to the SqScan engine; virus detection blocks the transfer.</li>
+						</ol>
+				]]></desc>
+		<global>
+			<enabled n="0">
+				<comment>Enabled</comment>
+				<value>sqscan_enable</value>
+				<type>BOOL</type>
+				<desc><![CDATA[
+								<p>When enabled and the scanner reports Ready, matching content is scanned on upload and download. When disabled, SqScan hooks exit immediately.</p>
+							]]></desc>
+			</enabled>
+		</global>
+		<template>
+			<entry>
+				<enabled n="0">
+					<comment>Enabled</comment>
+					<value>enabled</value>
+					<type>BOOL</type>
+					<desc><![CDATA[
+									<p>When disabled, this SqScan row is skipped. First matching enabled row wins.</p>
+								]]></desc>
+				</enabled>
+				<comment n="1">
+					<comment>Comment</comment>
+					<value>This entry ...</value>
+					<type>MULTILINE_STRING</type>
+					<desc><![CDATA[
+									<p>Operator notes only. Does not affect matching unless this section states otherwise.</p>
+								]]></desc>
+				</comment>
+				<profiles n="2">
+					<comment>Profiles</comment>
+					<value>add_profiles</value>
+					<button>profiles</button>
+					<type>STRING_LIST</type>
+					<neg>1</neg>
+					<desc><![CDATA[
+									<p>Connection must have at least one listed profile (or leave blank for all). First match from the top selects scan level for that connection.</p>
+								]]></desc>
+				</profiles>
+				<scan_results n="3">
+					<comment>Malware Security Level</comment>
+					<value>ScanLevel</value>
+					<type>STRING_SELECT_ONE</type>
+					<desc><![CDATA[
+									<p><b>BYPASS</b> — skip SqScan for matching profiles. Other levels select a label stored on the policy; the engine currently uses fixed scan options (only BYPASS changes runtime behavior today).</p>
+								]]></desc>
+				</scan_results>
+				<threat_types n="4">
+					<comment>Malware Types</comment>
+					<value>ThreatTypes</value>
+					<type>STRING_SELECT_MANY</type>
+					<desc><![CDATA[
+									<p>Threat categories to associate with this policy row. Bit flags are stored but are not passed to the scanner API in current code; detection uses the engine's built-in signature set.</p>
+								]]></desc>
+				</threat_types>
+			</entry>
+			<sqscan_status><![CDATA[
+							<div id="sqscan_status" class="form-group">
+							</div>
+													]]></sqscan_status>
+		</template>
+		<subsection>
+			<SqScan>
+				<enabled>true</enabled>
+				<comment>Virus scanning policies</comment>
+				<template>entry</template>
+				<parentgroup>inherit</parentgroup>
+				<logo/>
+				<wizard_action>false</wizard_action>
+				<type>section</type>
+				<desc><![CDATA[
+						<p><b>SqScan</b> is vxsure's built-in in-memory antivirus scanner for uploaded and downloaded content.</p>
+						<p>When malware is detected, the connection is blocked with DO NOT BYPASS.</p>
+						<dl>
+							<dt>Enabled</dt>
+							<dd>Master switch; requires scanner initialization (see sqscan status).</dd>
+							<dt>Virus scanning policies</dt>
+							<dd>Profile rows; the <b>first</b> matching enabled row applies. BYPASS skips scanning for that match.</dd>
+							<dt>sqscan status</dt>
+							<dd>Runtime scanner readiness, version, and update counters.</dd>
+						</dl>
+						<ol>
+							<li>vxsure walks enabled rows top to bottom; first profile match wins.</li>
+							<li>If Malware Security Level is BYPASS, no scan runs for that connection.</li>
+							<li>Otherwise content is passed to the SqScan engine; virus detection blocks the transfer.</li>
+						</ol>
+				]]></desc>
+			</SqScan>
+			<SqScan_Status>
+				<enabled>false</enabled>
+				<comment>sqscan status</comment>
+				<function>onclick="load_scripts('modules_status');module_status('#section_SqScan_Status_sqscan .policy_manager');SHOW_DESC_DETAILS('desc_sqscan_SqScan_Status')"</function>
+				<template>sqscan_status</template>
+				<parentgroup>inherit</parentgroup>
+				<logo/>
+				<wizard_action>false</wizard_action>
+				<type>app</type>
+				<desc><![CDATA[
+								<p>Live SqScan counters: module enabled state, scanner ready/version, signature update status, objects scanned, threats detected, and blocks.</p>
+							]]></desc>
+			</SqScan_Status>
+		</subsection>
+		<select>
+			<sqscan_enable>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Turn off SqScan; stats show Disabled and no in-memory scans run.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Turn on SqScan when the scanner is initialized and policies match.
+								]]></desc>
+				</TRUE>
+			</sqscan_enable>
+			<enabled>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Disable this entry.
+								]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable this entry.
+								]]></desc>
+				</TRUE>
+			</enabled>
+			<profile_map>
+				<PROFILEMAP/>
+			</profile_map>
+			<ScanLevel>
+				<BYPASS>
+					<comment>BYPASS</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Skip virus scanning for connections matching this policy row.
+								]]></desc>
+				</BYPASS>
+				<STANDARD>
+					<comment>STANDARD</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Run SqScan with engine default sensitivity (label stored; same scan path as other non-BYPASS levels today).
+								]]></desc>
+				</STANDARD>
+				<HIGH>
+					<comment>HIGH</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Policy label for elevated sensitivity; engine options are not varied separately in current SqScan code.
+								]]></desc>
+				</HIGH>
+				<PARANOID>
+					<comment>PARANOID</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[
+									Policy label for strictest tier; engine options are not varied separately in current SqScan code.
+								]]></desc>
+				</PARANOID>
+			</ScanLevel>
+			<ThreatTypes>
+				<VIRUS>
+					<comment>VIRUS</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable Security Against VIRUS threats
+								]]></desc>
+				</VIRUS>
+				<SPYWARE>
+					<comment>SPYWARE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable Security Against SPYWARE threats
+								]]></desc>
+				</SPYWARE>
+				<ADWARE>
+					<comment>ADWARE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable Security Against ADWARE threats
+								]]></desc>
+				</ADWARE>
+				<SPAM>
+					<comment>SPAM</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable Security Against SPAM threats
+								]]></desc>
+				</SPAM>
+				<ROOTKIT>
+					<comment>ROOTKIT</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable Security Against ROOTKIT threats
+								]]></desc>
+				</ROOTKIT>
+				<DIALER>
+					<comment>DIALER</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable Security Against DIALER threats
+								]]></desc>
+				</DIALER>
+				<MALICIOUS_APP>
+					<comment>MALICIOUS APP</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable Security Against MALICIOUS_APP threats
+								]]></desc>
+				</MALICIOUS_APP>
+				<ARCHBOMB>
+					<comment>ARCHBOMB</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[
+									Enable Security Against ARCHBOMB threats
+								]]></desc>
+				</ARCHBOMB>
+			</ThreatTypes>
+		</select>
+	</sqscan>
+</section>

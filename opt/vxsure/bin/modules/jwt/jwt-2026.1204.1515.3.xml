@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<section>
+	<jwt>
+		<enabled>true</enabled>
+		<comment>JWT Generation</comment>
+		<parentgroup>identity</parentgroup>
+		<subgroup>identity_auth</subgroup>
+		<logo>fa-key</logo>
+		<wizard>8</wizard>
+		<type>section</type>
+		<flags>1</flags>
+		<desc><!--
+					desc tags provide user guidance.
+					The user witnesses content enclosed in the CDATA therefore the explanation should be "you" centric.
+				--><!--
+					The first desc tag of each section explains the user expectations that were considered in its design.
+					It should also cover the goals user may expect to achieve and problems that can be addressed.
+					If the section has subsections, a brief explanation of their significance can be useful in this.
+				--><![CDATA[
+						<p><strong>JWT Token Generation and Injection</strong></p>
+						<p>This module allows vxsure to act as an Identity Provider (IdP) broker. It automatically generates JSON Web Tokens (JWT) on behalf of authenticated users and injects them into outbound HTTP requests sent to specific upstream SaaS applications or APIs.</p>
+
+						<p><strong>1. Remote Servers</strong><br>
+						Define the upstream destinations (using FQDN regex) that should receive a JWT. For each server, you can configure:</p>
+						<ul>
+							<li><strong>Algorithm:</strong> Use <code>HS256</code> (Symmetric) if you share a secret key with the provider, or <code>RS256</code> (Asymmetric) if you want to sign tokens with a Private Key.</li>
+							<li><strong>Delivery Method:</strong> Configure exactly how the token is handed to the SaaS (e.g., in the <code>Authorization</code> header with a <code>Bearer </code> prefix, or as a custom URL query parameter).</li>
+						</ul>
+						<p><i>Note on RS256 Key Management:</i> Generate an RSA private/public keypair locally (e.g., using OpenSSL). Paste the PEM-formatted Private Key into the server configuration. You are responsible for securely hosting or uploading the corresponding Public Key to your SaaS provider so they can verify the tokens.</p>
+
+						<p><strong>2. Custom Claims</strong><br>
+						Different SaaS platforms require specific data inside the JWT payload (e.g., <code>iss</code>, <code>aud</code>, custom roles). vxsure automatically adds standard claims (<code>sub</code> for username, <code>iat</code>, <code>exp</code>), but you must use the Custom Claims section to define the rest.</p>
+						<ul>
+							<li>Use <strong>Profiles</strong> to inject specific claims conditionally based on the user (e.g., adding an 'admin' role claim only for users matching an admin profile).</li>
+							<li>Claim values support static strings (like an Issuer URL) or dynamic macros (like <code>@USERNAME@</code>).</li>
+						</ul>
+					]]></desc>
+		<global>
+			<enabled n="0">
+				<comment>Enabled</comment>
+				<value>jwt_enable</value>
+				<type>BOOL</type>
+				<desc><![CDATA[<b>Master Switch:</b> Turn this on to enable the JWT Identity Provider broker globally. If disabled, no tokens will be generated regardless of server or claim rules.]]></desc>
+			</enabled>
+		</global>
+		<template>
+			<server>
+				<enabled n="0">
+					<comment>Enabled</comment>
+					<value>enabled</value>
+					<type>BOOL</type>
+					<desc><![CDATA[
+									Enable or disable this policy.
+								]]></desc>
+				</enabled>
+				<comment n="1">
+					<comment>Comment</comment>
+					<value>This entry ...</value>
+					<type>MULTILINE_STRING</type>
+					<desc><![CDATA[
+									<p>Operator notes only. Does not affect matching unless this section states otherwise.</p>
+								]]></desc>
+				</comment>
+				<fqdn n="2">
+					<comment>FQDN</comment>
+					<value>rbi\.vxsure\.network</value>
+					<type>STRING</type>
+					<desc><![CDATA[<b>Destination Host:</b> A Regular Expression matching the target SaaS application's domain name. <br><i>Example:</i> <code>^rbi\.vxsure\.network$</code>]]></desc>
+				</fqdn>
+				<algorithm n="3">
+					<comment>Algorithm</comment>
+					<value>jwt_algorithm</value>
+					<type>STRING_SELECT_ONE</type>
+					<desc><![CDATA[<b>Signature Algorithm:</b> Select the cryptographic method to sign the JWT token. <code>RS256</code> is recommended for modern integrations.]]></desc>
+				</algorithm>
+				<secret_key n="4">
+					<comment>Secret Key / Passphrase</comment>
+					<value/>
+					<type>STRING</type>
+					<button>password</button>
+					<desc><![CDATA[<b>Shared Secret / Passphrase:</b> If using <code>HS256</code>, this is the shared symmetric key. If using <code>RS256</code> and your Private Key is encrypted, enter the passphrase here. It will be stored securely.]]></desc>
+				</secret_key>
+				<private_key n="5">
+					<comment>Private Key (RS256)</comment>
+					<value/>
+					<type>MULTILINE_STRING</type>
+					<desc><![CDATA[<b>RSA Private Key:</b> Required only if using <code>RS256</code>. Paste the full PEM-formatted private key here (including BEGIN/END lines). Do not share this key.]]></desc>
+				</private_key>
+				<ttl n="6">
+					<comment>Token TTL (seconds)</comment>
+					<value>3600</value>
+					<type>INT</type>
+					<desc><![CDATA[<b>Time-To-Live:</b> The lifetime of the token in seconds. vxsure automatically adds this to the current time to set the <code>exp</code> (Expiration) claim.]]></desc>
+				</ttl>
+				<delivery_method n="7">
+					<comment>Delivery Method</comment>
+					<value>jwt_delivery</value>
+					<type>STRING_SELECT_ONE</type>
+					<desc><![CDATA[<b>Injection Location:</b> Choose whether to inject the token into an HTTP Request Header or append it to the URL Request-Line as a Query Parameter.]]></desc>
+				</delivery_method>
+				<delivery_name n="8">
+					<comment>Header/Param Name</comment>
+					<value>Authorization</value>
+					<type>STRING</type>
+					<desc><![CDATA[<b>Injection Name:</b> The exact name of the HTTP Header (e.g., <code>Authorization</code>) or the Query Parameter (e.g., <code>access_token</code>) where the token will be placed.]]></desc>
+				</delivery_name>
+				<delivery_prefix n="9">
+					<comment>Value Prefix</comment>
+					<value>Bearer </value>
+					<type>STRING</type>
+					<desc><![CDATA[<b>Injection Prefix:</b> Optional string to prepend to the token. <br><i>Example:</i> <code>Bearer </code> (Note the trailing space). Leave blank if no prefix is needed.]]></desc>
+				</delivery_prefix>
+			</server>
+			<claim>
+				<enabled n="0">
+					<comment>Enabled</comment>
+					<value>enabled</value>
+					<type>BOOL</type>
+					<desc><![CDATA[
+									Enable or disable this policy.
+								]]></desc>
+				</enabled>
+				<comment n="1">
+					<comment>Comment</comment>
+					<value>This entry ...</value>
+					<type>MULTILINE_STRING</type>
+					<desc><![CDATA[
+									<p>Operator notes only. Does not affect matching unless this section states otherwise.</p>
+								]]></desc>
+				</comment>
+				<profiles n="2">
+					<comment>Profiles</comment>
+					<value>add_profiles</value>
+					<button>profiles</button>
+					<type>STRING_LIST</type>
+					<neg>1</neg>
+					<desc><![CDATA[<b>Target Profiles:</b> A comma-separated list of User Profiles. This claim will only be injected into the JWT if the user's connection matches one of these profiles.]]></desc>
+				</profiles>
+				<claim_key n="3">
+					<comment>Claim Key</comment>
+					<value>iss</value>
+					<type>STRING</type>
+					<desc><![CDATA[<b>Claim Name:</b> The JSON key identifier for the claim in the JWT payload. <br><i>Examples:</i> <code>iss</code> (Issuer), <code>aud</code> (Audience), <code>groups</code>, or <code>roles</code>.]]></desc>
+				</claim_key>
+				<claim_value n="4">
+					<comment>Claim Value</comment>
+					<value>https://vxsure.com</value>
+					<type>STRING</type>
+					<desc><![CDATA[<b>Claim Data:</b> The actual value to inject. This supports vxsure macros for dynamic resolution. <br><i>Examples:</i> <code>https://mysaas.com</code>, <code>@USERNAME@</code>.]]></desc>
+				</claim_value>
+				<value_type n="5">
+					<comment>Value Type</comment>
+					<value>claim_type</value>
+					<type>STRING_SELECT_ONE</type>
+					<desc><![CDATA[<b>Data Type:</b> Determines how the Claim Value is formatted in the final JSON payload (e.g., as a quoted String, an unquoted Number/Boolean, or a parsed JSON array).]]></desc>
+				</value_type>
+			</claim>
+		</template>
+		<subsection>
+			<servers>
+				<enabled>true</enabled>
+				<comment>Remote Servers</comment>
+				<template>server</template>
+				<parentgroup>inherit</parentgroup>
+				<type>section</type>
+				<desc><![CDATA[
+							<p><b>Remote Servers Configuration</b></p>
+							<p>Define the target SaaS platforms that require JWT authentication. You can configure multiple servers with distinct FQDNs, algorithms, keys, and delivery mechanisms.</p>
+						]]></desc>
+			</servers>
+			<claims>
+				<enabled>true</enabled>
+				<comment>Custom Claims</comment>
+				<template>claim</template>
+				<parentgroup>inherit</parentgroup>
+				<type>section</type>
+				<desc><![CDATA[
+							<p><b>Dynamic Custom Claims</b></p>
+							<p>Define additional data points to inject into the JWT payload. You can restrict these claims to specific users by mapping them to vxsure Profiles.</p>
+						]]></desc>
+			</claims>
+		</subsection>
+		<select>
+			<jwt_enable>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[Disable the JWT Token Generation module globally.]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[Enable the JWT Token Generation module globally.]]></desc>
+				</TRUE>
+			</jwt_enable>
+			<enabled>
+				<FALSE>
+					<comment>FALSE</comment>
+					<value>FALSE</value>
+					<desc><![CDATA[Disable this specific rule.]]></desc>
+				</FALSE>
+				<TRUE>
+					<comment>TRUE</comment>
+					<value>TRUE</value>
+					<desc><![CDATA[Enable this specific rule.]]></desc>
+				</TRUE>
+			</enabled>
+			<jwt_algorithm>
+				<HS256>
+					<comment>HS256</comment>
+					<value>HS256</value>
+					<desc><![CDATA[HMAC with SHA-256 (Symmetric Encryption). Both vxsure and the SaaS must share the exact same Secret Key.]]></desc>
+				</HS256>
+				<RS256>
+					<comment>RS256</comment>
+					<value>RS256</value>
+					<desc><![CDATA[RSA Signature with SHA-256 (Asymmetric Encryption). vxsure signs the token with a Private Key, and the SaaS verifies it with a Public Key.]]></desc>
+				</RS256>
+			</jwt_algorithm>
+			<jwt_delivery>
+				<Header>
+					<comment>HTTP Header</comment>
+					<value>Header</value>
+					<desc><![CDATA[Inject the generated JWT into an HTTP Request Header (e.g., Authorization: Bearer <token>). This is the most common method.]]></desc>
+				</Header>
+				<QueryParameter>
+					<comment>Query Parameter</comment>
+					<value>QueryParameter</value>
+					<desc><![CDATA[Append the generated JWT to the URL as a query parameter (e.g., ?token=<token>).]]></desc>
+				</QueryParameter>
+			</jwt_delivery>
+			<claim_type>
+				<String>
+					<comment>String</comment>
+					<value>String</value>
+					<desc><![CDATA[The claim value will be treated as a standard JSON string.]]></desc>
+				</String>
+				<Number>
+					<comment>Number</comment>
+					<value>Number</value>
+					<desc><![CDATA[The claim value will be treated as a JSON number (integer or float) without quotes.]]></desc>
+				</Number>
+				<Boolean>
+					<comment>Boolean</comment>
+					<value>Boolean</value>
+					<desc><![CDATA[The claim value will be treated as a JSON boolean (true or false).]]></desc>
+				</Boolean>
+				<JSON>
+					<comment>JSON</comment>
+					<value>JSON</value>
+					<desc><![CDATA[The claim value will be parsed as raw JSON. Useful for injecting complex objects or arrays (e.g., ["admin", "user"]).]]></desc>
+				</JSON>
+			</claim_type>
+		</select>
+	</jwt>
+</section>

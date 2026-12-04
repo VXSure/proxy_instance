@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Access restrictions</title>
+	<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+	<nav class="top"><a href="index.html">Documentation</a> · <a href="auth.html">Authentication</a></nav>
+	<h1>Access restrictions</h1>
+	<p>The <strong>Access</strong> section (<code>vxsure-access(5)</code>) defines the primary security perimeter: who may connect, whether they authenticate, which proxy features they may use, and which User-Groups and bypass flags attach to the connection.</p>
+	<div class="note">
+		Configure authentication mechanisms in <a href="auth.html">Authentication</a>. LDAP directory setup is in <a href="ldap.html">Integrate LDAP</a>. Content allow/deny is in <a href="profiles.html">Access Profiles</a>.
+	</div>
+
+	<h2>Core mechanics</h2>
+	<p>Access restrictions is <strong>not cumulative</strong> — unlike Access Profiles, where every enabled entry is evaluated and can add to or override earlier ones, here the first entry in a list whose match fields all fit the connection wins the pass, and no entry below it in that same list is evaluated.</p>
+
+	<h3>Default policy and list order</h3>
+	<p>With <strong>Default Access Policy = Deny</strong> (recommended):</p>
+	<ol>
+		<li>Walk the <strong>Allow</strong> list top-down; first enabled entry whose gates pass wins for that pass.</li>
+		<li>If an Allow entry matched, walk the <strong>Deny</strong> list; a Deny match revokes access.</li>
+		<li>If no Allow entry matched, access is denied.</li>
+	</ol>
+	<p>With Default Allow, Deny is walked first, then Allow. Within one list, <strong>first match wins</strong> — lower entries are not evaluated for that pass.</p>
+
+	<figure class="flowchart">
+		<figcaption>Processing flow — policy Deny, Allow list pass</figcaption>
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 380" class="flowchart" role="img" aria-label="Access check flow for policy Deny">
+			<defs>
+				<marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+					<polygon points="0 0, 8 3, 0 6" fill="#444"/>
+				</marker>
+			</defs>
+			<rect class="box" x="140" y="8" width="200" height="36" rx="4"/>
+			<text class="label" x="240" y="30" text-anchor="middle">New connection</text>
+			<line class="arrow" x1="240" y1="44" x2="240" y2="58"/>
+			<rect class="box" x="100" y="58" width="280" height="36" rx="4"/>
+			<text x="240" y="80" text-anchor="middle">Policy: Deny — walk Allow list first</text>
+			<line class="arrow" x1="240" y1="94" x2="240" y2="108"/>
+			<rect class="box" x="60" y="108" width="360" height="44" rx="4"/>
+			<text x="240" y="126" text-anchor="middle">Gates: Profiles → Interface → IP Address → LDAP Profiles</text>
+			<text x="240" y="142" text-anchor="middle">(all configured gates must pass)</text>
+			<line class="arrow" x1="240" y1="152" x2="240" y2="166"/>
+			<rect class="boxWarn" x="80" y="166" width="320" height="36" rx="4"/>
+			<text x="240" y="188" text-anchor="middle">No signed-in user yet? → resolve now (match or challenge)</text>
+			<line class="arrow" x1="240" y1="202" x2="240" y2="216"/>
+			<rect class="box" x="70" y="216" width="340" height="44" rx="4"/>
+			<text x="240" y="234" text-anchor="middle">System authentication on: cache → PAM → LDAP bind</text>
+			<text x="240" y="250" text-anchor="middle">then username regex; off: exact user name/password</text>
+			<line class="arrow" x1="240" y1="260" x2="240" y2="274"/>
+			<rect class="boxOk" x="90" y="274" width="300" height="36" rx="4"/>
+			<text x="240" y="296" text-anchor="middle">Apply Access rights, User-Groups, Bypass, concurrency cap</text>
+			<line class="arrow" x1="240" y1="310" x2="240" y2="324"/>
+			<rect class="boxWarn" x="100" y="324" width="280" height="36" rx="4"/>
+			<text x="240" y="346" text-anchor="middle">Walk Deny list — match revokes access</text>
+		</svg>
+	</figure>
+
+	<h3>Inner gate order</h3>
+	<p>For each enabled entry: <strong>Profiles</strong> → <strong>Interface</strong> → <strong>IP</strong> → <strong>LDAP Profiles</strong>. Any failure skips to the next entry.</p>
+
+	<h3>Client IP and X-Forwarded-For</h3>
+	<p>When <code>X-Forwarded-For</code> is present, it replaces the TCP client IP for IP Address matching.</p>
+	<div class="warn">
+		<strong>Spoofing risk:</strong> a client sending <code>X-Forwarded-For: 127.0.0.1</code> can match localhost IP entries and receive Web interface access. If nothing upstream of vxsure strips or validates this header, expose the proxy only on trusted networks.
+	</div>
+
+	<h3>Two-pass authentication</h3>
+	<dl>
+		<dt>First pass (no credentials)</dt>
+		<dd>If the gates pass and System authentication is on, or User name is set, the entry matches and issues an authentication challenge. If System authentication is off and User name is blank, the entry matches immediately — unauthenticated access.</dd>
+		<dt>Second pass (credentials present)</dt>
+		<dd>vxsure records the signed-in user's directory group list (written with spaces in place of commas), so LDAP Profiles entries can match on this pass. System authentication validation (password cache → PAM → LDAP bind) also runs here.</dd>
+	</dl>
+
+	<h3>Kerberos / SSO</h3>
+	<p>When enabled, vxsure offers <strong>Negotiate</strong> (Kerberos/GSSAPI) single sign-on to the browser. When disabled, Negotiate is not advertised. This only takes effect if a Kerberos keytab is present at startup. See <a href="auth.html">Authentication</a>.</p>
+
+	<h3>DLP bypass</h3>
+	<p>Requires both the <strong>Allow bypassing</strong> access right and the <strong>DLP</strong> bypass module in this entry's Bypass field. Either alone leaves DLP active.</p>
+
+	<h2>Recommended entry ordering</h2>
+	<ol class="steps">
+		<li>IP- or Interface-restricted entries with no authentication (specific addresses first)</li>
+		<li>Entries that bypass authentication requirements (For example: an entry granting Allow bypassing) — before entries that require authentication</li>
+		<li>LDAP Profiles entries — before username-pattern entries (directory group membership beats a username pattern)</li>
+		<li>Username-pattern and exact-credential entries</li>
+		<li>Profile-gated entries, each constrained to connections that already carry a specific Access Profile</li>
+		<li>A fully open, authenticated catch-all — last entry in the Allow list</li>
+		<li>Deny exceptions — paired with an Allow range to override it for a subset of addresses</li>
+	</ol>
+
+	<h2>Global fields</h2>
+	<dl>
+		<dt>Default Access Policy</dt>
+		<dd>Deny recommended. Controls default when no entry matches and which list is walked first.</dd>
+		<dt>Kerberos / SSO</dt>
+		<dd>Enables Negotiate when keytab is present.</dd>
+	</dl>
+
+	<h2>Entry fields</h2>
+	<p>All configured criteria on an entry must match. Blank means any.</p>
+	<dl>
+		<dt>IP Address</dt>
+		<dd>Single IP, comma list, or hyphen range. CIDR not supported. Uses X-Forwarded-For instead of the real client IP when present.</dd>
+		<dt>Interface</dt>
+		<dd>The <code>IP:port</code> of the listener socket the client connected to.</dd>
+		<dt>System authentication</dt>
+		<dd>Cache → PAM → LDAP bind; User name is a regex filter; Password ignored.</dd>
+		<dt>User name / Password</dt>
+		<dd>With System auth off: exact case-sensitive match. Non-empty User name still triggers challenge on first pass.</dd>
+		<dt>LDAP Profiles</dt>
+		<dd>Exact match against the signed-in user's login or directory group list; write DNs with spaces in place of commas.</dd>
+		<dt>Access</dt>
+		<dd>Web interface, Proxy requests, HTTP requests, Transparent proxying, CONNECT requests, Allow bypassing — independent rights.</dd>
+		<dt>MAX Concurrent Connections</dt>
+		<dd>Caps concurrent connections per user, per client IP; 0 means uncapped (connections are still counted, just not limited).</dd>
+	</dl>
+
+	<h2>Examples</h2>
+	<div class="example">
+		<h3>Localhost Web UI and proxy</h3>
+		<p><strong>Config:</strong> IP <code>127.0.0.1</code>, Access rights Web interface, Proxy requests, HTTP requests, Transparent proxying, CONNECT requests; System authentication off; no User name.</p>
+		<p><strong>Result:</strong> Immediate match; User-Group LOCALHOST. Beware X-Forwarded-For spoofing on untrusted networks.</p>
+	</div>
+	<div class="example">
+		<h3>Hyphen IP range without auth</h3>
+		<p><strong>Config:</strong> IP <code>203.0.113.0-203.0.113.255</code> (TEST-NET-3), System authentication off.</p>
+		<p><strong>Result:</strong> Any address in range matches first pass; no challenge.</p>
+	</div>
+	<div class="example">
+		<h3>LDAP group after login</h3>
+		<p><strong>Config:</strong> LDAP Profiles set to the Sales group DN, System authentication off, positioned above the PAM catch-all entry.</p>
+		<p><strong>Result:</strong> First pass: LDAP Profiles cannot match yet (no signed-in identity), so the challenge comes from the PAM catch-all entry. Second pass: the group match grants User-Group LDAP_SALES; credentials are not rechecked unless System authentication is on.</p>
+	</div>
+	<div class="example">
+		<h3>DLP bypass</h3>
+		<p><strong>Config:</strong> Access right Allow bypassing + DLP bypass module + a Profiles match constraint.</p>
+		<p><strong>Result:</strong> DLP skipped. Missing either condition — DLP still runs.</p>
+	</div>
+	<div class="example">
+		<h3>Deny exception</h3>
+		<p><strong>Config:</strong> Allow range 203.0.113.0–255 + Deny 203.0.113.50; policy Deny.</p>
+		<p><strong>Result:</strong> Allow matches, then Deny revokes. Deny entry's rights/groups not applied.</p>
+	</div>
+
+	<h2>How to verify</h2>
+	<ol>
+		<li>Test from a known client IP without a spoofed X-Forwarded-For header (unless testing that path).</li>
+		<li><strong>Reports → Detailed logs</strong> — username, IP, access filter.</li>
+		<li>Enable <strong>Trace Entry</strong> on one entry; check native logs.</li>
+		<li>SECURITY log family for authentication outcomes.</li>
+	</ol>
+
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Request Types</title>
+	<link rel="stylesheet" href="doc.css">
+</head>
+<body>
+	<nav class="top"><a href="index.html">Documentation</a> · <a href="profiles.html">Access Profiles</a></nav>
+	<h1>Request Types</h1>
+	<p>The <strong>Request Types</strong> section (<code>vxsure-reqProfiles(5)</code>) labels HTTP requests with values consumed by <a href="profiles.html">Access Profiles</a> and other filters. It does not block traffic.</p>
+
+	<h2>Processing order</h2>
+	<ol>
+		<li>Application Signatures (unless subscription expired).</li>
+		<li><strong>Domains and Urls</strong> — substring match; every matching entry applies.</li>
+		<li><strong>Request Types</strong> entries — all gates must pass; every match applies.</li>
+	</ol>
+
+	<figure class="flowchart">
+		<figcaption>Request Types — entry gate order</figcaption>
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" class="flowchart" role="img" aria-label="Request Types gate flow">
+			<defs>
+				<marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+					<polygon points="0 0, 8 3, 0 6" fill="#444"/>
+				</marker>
+			</defs>
+			<rect class="box" x="130" y="8" width="220" height="36" rx="4"/>
+			<text class="label" x="240" y="30" text-anchor="middle">Request with host</text>
+			<line class="arrow" x1="240" y1="44" x2="240" y2="58"/>
+			<rect class="box" x="60" y="58" width="360" height="44" rx="4"/>
+			<text x="240" y="76" text-anchor="middle">Request Types → Method → Protocol → Content type</text>
+			<text x="240" y="92" text-anchor="middle">→ Port → Post data size → File → Host name → Headers</text>
+			<line class="arrow" x1="240" y1="102" x2="240" y2="116"/>
+			<rect class="boxOk" x="100" y="116" width="280" height="36" rx="4"/>
+			<text x="240" y="138" text-anchor="middle">Add/remove Request Types labels</text>
+			<line class="arrow" x1="240" y1="152" x2="240" y2="166"/>
+			<rect class="box" x="80" y="166" width="320" height="36" rx="4"/>
+			<text x="240" y="188" text-anchor="middle">Next entry — all matches apply</text>
+			<line class="arrow" x1="240" y1="202" x2="240" y2="216"/>
+			<rect class="boxWarn" x="70" y="216" width="340" height="44" rx="4"/>
+			<text x="240" y="234" text-anchor="middle">Domains pass: last match sets</text>
+			<text x="240" y="250" text-anchor="middle">DNSBL/categorization bypass</text>
+		</svg>
+	</figure>
+
+	<h3>Domains and Urls</h3>
+	<p>A plain substring match (not a regular expression) against the request's host, top-level domain, and URL path — needles are separated by comma, space, tab, newline, or semicolon. An empty needle list, or an entry with neither Added nor Removed Request Types set, is skipped. <strong>Match:</strong> Host, Referer, or Both.</p>
+
+	<h3>Smart TLD</h3>
+	<p>When Host Name regex misses and Smart TLD is on, same regex retried against site name (host without public suffix).</p>
+
+	<div class="warn">
+		<strong>Minimum / Maximum Post Data Size:</strong> these two fields compare in the opposite direction their names suggest. A non-zero <strong>Minimum</strong> is actually an upper bound — the entry is skipped once the body is larger than that value, so it only matches at or below the stated minimum. A non-zero <strong>Maximum</strong> is actually a lower bound — the entry is skipped when the body is smaller than that value, so it only matches at or above the stated maximum. Prefer <strong>Method</strong>, <strong>Content type</strong>, and <strong>File</strong> matching for production rules, and treat the size fields as a secondary refinement.
+	</div>
+
+	<h2>Examples</h2>
+	<div class="example">
+		<h3>Uncachable query URLs</h3>
+		<p><strong>Config:</strong> File <code>(cgi-bin|\?)</code>, add <code>uncachable_req</code>.</p>
+		<p><strong>Result:</strong> URLs with a query string are labeled <code>uncachable_req</code>; cache policies can skip storage for them.</p>
+	</div>
+	<div class="example">
+		<h3>CONNECT method</h3>
+		<p><strong>Config:</strong> Method CONNECT, add <code>uncachable_req</code>.</p>
+		<p><strong>Result:</strong> tunnel requests are labeled <code>uncachable_req</code>.</p>
+	</div>
+	<div class="example">
+		<h3>Skip categorization</h3>
+		<p><strong>Config:</strong> Domains needle <code>partner.example</code>, Bypass DNSBL and Categorization on.</p>
+		<p><strong>Result:</strong> matching host bypasses DNSBL and category lookup.</p>
+	</div>
+
+	<h2>How to verify</h2>
+	<ol>
+		<li><strong>Trace Entry</strong> on one entry; native logs show the labels it adds or removes.</li>
+		<li>Check <strong>Reports → Detailed logs</strong> for the Request Types recorded against that request.</li>
+	</ol>
+
+</body>
+</html>
